@@ -95,7 +95,13 @@ def build_digest(
 
     if commitment:
         hits = {f.session_id for f in by_pattern.get(commitment.pattern, [])}
-        good = next((s for s in sessions if s.id not in hits), None)
+        # A good example is a session that did real work and still avoided the
+        # pattern — not a trivial chat where the pattern couldn't occur.
+        clean = [s for s in sessions if s.id not in hits]
+        good = next(
+            (s for s in clean if any(t.tool_calls for t in s.turns)),
+            clean[0] if clean else None,
+        )
         slipping = examples_for(commitment.pattern)
         data.habit = HabitCheck(
             pattern=commitment.pattern,
