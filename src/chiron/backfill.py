@@ -62,6 +62,10 @@ def parse_session_file(path: Path) -> tuple[Session | None, int]:
         if not isinstance(record, dict):
             skipped += 1
             continue
+        if record.get("isSidechain") is True:
+            # Subagent transcript: shares the parent sessionId, and its "user"
+            # turns are an agent, not the human. Never coaching material.
+            return None, skipped
 
         session_id = record.get("sessionId", session_id)
         cwd = record.get("cwd")

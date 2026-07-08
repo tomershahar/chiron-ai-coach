@@ -55,6 +55,13 @@ def test_parse_history_walks_directory() -> None:
     assert result.skipped == 2
 
 
+def test_sidechain_files_are_excluded() -> None:
+    # Subagent transcripts share the parent sessionId; their "user" turns are an
+    # agent, not the human — never coaching material.
+    session, _ = parse_session_file(FIXTURES / "agent-sidechain.jsonl")
+    assert session is None
+
+
 def test_empty_or_promptless_file_yields_no_session(tmp_path: Path) -> None:
     empty = tmp_path / "empty.jsonl"
     empty.write_text("")

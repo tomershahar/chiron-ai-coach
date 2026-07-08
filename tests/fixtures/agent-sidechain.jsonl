@@ -1,0 +1,2 @@
+{"type":"user","uuid":"sc1","parentUuid":null,"sessionId":"fix-corr-001","isSidechain":true,"timestamp":"2026-07-02T10:01:00.000Z","cwd":"/home/dev/demo-app","message":{"role":"user","content":"You are a subagent. Search the codebase for parse functions."}}
+{"type":"assistant","uuid":"sc2","parentUuid":"sc1","sessionId":"fix-corr-001","isSidechain":true,"timestamp":"2026-07-02T10:01:05.000Z","message":{"role":"assistant","model":"claude-haiku-4-5","content":[{"type":"text","text":"Found 3 parse functions."}]}}
