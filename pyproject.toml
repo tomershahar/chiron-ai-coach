@@ -2,6 +2,8 @@
 name = "chiron"
 version = "0.1.0"
 description = "Private AI usage coach: weekly friction digests from local Claude Code history"
+# venv pinned to 3.13 via .python-version: on this machine's 3.14.5, site ignores
+# underscore-prefixed .pth files, which silently breaks hatchling editable installs.
 requires-python = ">=3.12"
 dependencies = [
     "click>=8.1",

@@ -2,7 +2,7 @@
 
 Rule: one task = one loop (tests → build → verify → code review → fix → commit). Update this file at the end of every task. On resume: read this file + `git log --oneline -5`.
 
-**Status:** T1 done (scaffold: uv project, CLI stub, module stubs, git init). Next up: T2.
+**Status:** T2 done (models + heuristics; venv pinned to Python 3.13 — 3.14 ignores `_*.pth`, breaking editable installs). Next up: T3.
 
 ---
 
@@ -15,7 +15,7 @@ Rule: one task = one loop (tests → build → verify → code review → fix �
 
 ## Phase 1 — Data foundation
 
-- [ ] **T2: models.py + heuristics.py** (S)
+- [x] **T2: models.py + heuristics.py** (S) ✓ 2026-07-08
   - Do: `Pattern` enum with the 5 stable slugs; `Session`, `Turn`, `Finding` (with `mode: local|api`) dataclasses; all named constants (`CORRECTION_THRESHOLD=2`, `CORRECTION_RE`, `TEST_RUNNERS`, `FORMATTER_TOOLS`, `SKELETON_V1`).
   - Accept: slugs match SPEC exactly; constants importable, no logic in heuristics.py.
   - Verify: pytest (slug contract test).
