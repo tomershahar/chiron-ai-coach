@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from chiron.heuristics import TOOL_SUMMARY_MAX_CHARS
+from chiron.heuristics import SYSTEM_INJECTED_PREFIXES, TOOL_SUMMARY_MAX_CHARS
 from chiron.models import Session, ToolCall, Turn
 
 
@@ -77,6 +77,8 @@ def parse_session_file(path: Path) -> tuple[Session | None, int]:
         if rtype == "user" and isinstance(message, dict):
             content = message.get("content")
             if isinstance(content, str):
+                if content.lstrip().startswith(SYSTEM_INJECTED_PREFIXES):
+                    continue  # injected by the harness, not typed by the human
                 turns.append(Turn(role="user", text=content, timestamp=_timestamp(record)))
             elif isinstance(content, list):
                 # Tool results ride on user-type records: only success/fail survives.

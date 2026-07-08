@@ -49,13 +49,20 @@ def test_tool_call_success_flag() -> None:
     assert tc.success
 
 
-def test_correction_regex_matches_corrections_not_substrings() -> None:
+def test_correction_regex_matches_corrections_not_content() -> None:
     rx = heuristics.CORRECTION_RE
     assert rx.search("no, that's not what I meant")
     assert rx.search("please undo that change")
     assert rx.search("stop, revert it")
-    assert not rx.search("nothing to notice here")  # "no" must not match inside words
-    assert not rx.search("the undoing of the plan")  # "undo" as substring
+    assert rx.search("wait, I said the loader in config/")
+    assert rx.search("this is wrong, the API changed")
+    assert not rx.search("nothing to notice here")
+    assert not rx.search("the undoing of the plan")
+    # Tuned on real history: constraints and idioms are not corrections.
+    assert not rx.search("## Do NOT build\n- No router / routing logic")
+    assert not rx.search("build it with no cloud integration")
+    assert not rx.search("no need to ask, I will test when it is done")
+    assert not rx.search("the claim is wrong per the review doc")
 
 
 def test_test_runners_are_exact_commands_not_substrings() -> None:

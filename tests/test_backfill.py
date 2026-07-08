@@ -55,6 +55,20 @@ def test_parse_history_walks_directory() -> None:
     assert result.skipped == 2
 
 
+def test_system_injected_user_turns_are_dropped(tmp_path: Path) -> None:
+    f = tmp_path / "s.jsonl"
+    f.write_text(
+        '{"type":"user","sessionId":"x","timestamp":"2026-07-05T10:00:00Z",'
+        '"message":{"role":"user","content":"<local-command-caveat>Caveat: local commands</local-command-caveat>"}}\n'
+        '{"type":"user","sessionId":"x","timestamp":"2026-07-05T10:00:01Z",'
+        '"message":{"role":"user","content":"real human prompt"}}\n'
+    )
+    session, _ = parse_session_file(f)
+    assert session is not None
+    assert [t.text for t in session.turns if t.role == "user"] == ["real human prompt"]
+    assert session.name.endswith("real human prompt")
+
+
 def test_sidechain_files_are_excluded() -> None:
     # Subagent transcripts share the parent sessionId; their "user" turns are an
     # agent, not the human — never coaching material.

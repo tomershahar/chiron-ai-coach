@@ -10,24 +10,39 @@ _EDIT_TOOLS = frozenset({"Edit", "Write", "NotebookEdit", "MultiEdit"})
 _READ_TOOLS = frozenset({"Read"})
 
 
+def _snippet_around(text: str, start: int, end: int) -> str:
+    """One-line evidence snippet centered on the matched phrase."""
+    span = heuristics.EVIDENCE_SNIPPET_CHARS
+    pad = max(0, (span - (end - start)) // 2)
+    lo, hi = max(0, start - pad), min(len(text), end + pad)
+    snippet = " ".join(text[lo:hi].split())
+    prefix = "…" if lo > 0 else ""
+    suffix = "…" if hi < len(text) else ""
+    return f"{prefix}{snippet}{suffix}"
+
+
 def detect_correction_loop(session: Session) -> Finding | None:
     """Flag sessions where the user corrected Claude in >= CORRECTION_THRESHOLD turns.
 
     Counts correcting *turns*, not keyword matches — one turn with three
-    correction phrases is one correction, not a loop.
+    correction phrases is one correction, not a loop. Long turns are skipped:
+    real corrections are short replies, long ones are pasted docs where the
+    keywords are content.
     """
-    hits = [
-        t.text
-        for t in session.turns
-        if t.role == "user" and heuristics.CORRECTION_RE.search(t.text)
-    ]
+    hits = []
+    for t in session.turns:
+        if t.role != "user" or len(t.text) > heuristics.CORRECTION_MAX_TURN_CHARS:
+            continue
+        m = heuristics.CORRECTION_RE.search(t.text.strip())
+        if m:
+            hits.append(_snippet_around(t.text.strip(), m.start(), m.end()))
     if len(hits) < heuristics.CORRECTION_THRESHOLD:
         return None
     return Finding(
         pattern=Pattern.CORRECTION_LOOP,
         mode="local",
         session_id=session.id,
-        evidence=[h[: heuristics.EVIDENCE_SNIPPET_CHARS] for h in hits[: heuristics.MAX_EXAMPLES]],
+        evidence=hits[: heuristics.MAX_EXAMPLES],
     )
 
 

@@ -2,8 +2,8 @@
 
 Rule: one task = one loop (tests → build → verify → code review → fix → commit). Update this file at the end of every task. On resume: read this file + `git log --oneline -5`.
 
-**Status:** T3–T5 done (db layer, synthetic fixtures, backfill parser). Next up: T6 (config + `chiron backfill` CLI → Checkpoint A).
-**Known env issue:** something on this Mac (likely iCloud, project is under ~/Documents) sets UF_HIDDEN on `.venv/**/site-packages/*.pth`; modern CPython skips hidden .pth → `import chiron` breaks for CLI runs. Remedy: `chflags nohidden .venv/lib/*/site-packages/*.pth`. Tests immune via conftest.py. If it recurs often, move the project out of ~/Documents or set UV_PROJECT_ENVIRONMENT to a venv outside the synced tree. Verification commands must use `set -o pipefail` (a tail-masked pytest failure let T5 commit early — code was fine, env wasn't).
+**Status:** Phase 2 complete (T6–T10). Checkpoint A passed (11 real sessions, 1243 turns, 0 unparseable). Heuristics tuned on real data at Checkpoint B: CORRECTION_RE tightened (bare no/wrong false-positived on pasted docs), CORRECTION_MAX_TURN_CHARS=400 added, system-injected user turns dropped at parse, evidence snippets centered on match. **Awaiting owner Checkpoint B verdict** (does the real digest feel accurate?). Next up: T11 (chiron commit).
+**Known env issue (RESOLVED):** iCloud file provider sets UF_HIDDEN on freshly written `site-packages/*.pth` under ~/Documents; CPython skips hidden .pth → editable install breaks after every `uv sync`. **Fix in use: `export UV_PROJECT_ENVIRONMENT=~/.venvs/chiron`** (venv outside the synced tree — confirmed unaffected). Tests also immune via conftest.py; `uv tool install` unaffected. Verification commands must use `set -o pipefail` (a tail-masked pytest failure let T5 commit early — code was fine, env wasn't).
 
 ---
 
@@ -32,7 +32,7 @@ Rule: one task = one loop (tests → build → verify → code review → fix �
   - Do: JSONL → `Session`/`Turn`; extract user prompts, tool calls (name, success/fail), assistant messages, timestamps; skip+count malformed/unknown records.
   - Accept: fixtures parse to expected sessions/turns; malformed fixture → skipped count > 0, no crash.
   - Verify: pytest against T4 fixtures.
-- [ ] **T6: config.py + `chiron backfill` CLI** (S)
+- [x] **T6: config.py + `chiron backfill` CLI** (S) ✓ 2026-07-08 — sidechain files excluded (37 of 48!)
   - Do: `~/.chironrc` TOML load with defaults (`history_root=~/.claude/projects`, output dir, formats); wire parser → db; `--since` filter; summary line (sessions, turns, skipped).
   - Accept: command runs end-to-end on fixtures dir via `history_root` override.
   - Verify: pytest + **run on real history on this machine**.
@@ -41,17 +41,17 @@ Rule: one task = one loop (tests → build → verify → code review → fix �
 
 ## Phase 2 — First digest (local-only vertical slice)
 
-- [ ] **T7: detect_local — correction loop** (S)
+- [x] **T7: detect_local — correction loop** (S) ✓ 2026-07-08 — tuned on real data same day
   - Accept: ≥`CORRECTION_THRESHOLD` keyword hits in one session → Finding(mode=local) with up to 3 examples; below threshold → None.
   - Verify: pytest.
-- [ ] **T8: detect_local — weak validation** (S)
+- [x] **T8: detect_local — weak validation** (S) ✓ 2026-07-08
   - Accept: exact-command match vs `TEST_RUNNERS` (no substring "test"); file-read counts only if not followed by edit to same file; `FORMATTER_TOOLS` never count; session with no validation signal → Finding.
   - Verify: pytest incl. `latest.py` false-positive case.
-- [ ] **T9: digest.py assembler** (M)
+- [x] **T9: digest.py assembler** (M) ✓ 2026-07-08
   - Do: select sessions in period; run detectors; pick top pattern by session count; pick 2–3 examples; golden counterfactual placeholder text (real generation is T16, needs claude); structured commitment list (4 trackable slugs).
   - Accept: given fixture db → DigestData object matching §7.3.1 fields, no habit-check section when nothing committed.
   - Verify: pytest.
-- [ ] **T10: render.py md + `chiron digest` CLI** (M)
+- [x] **T10: render.py md + `chiron digest` CLI** (M) ✓ 2026-07-08 — golden-tested
   - Do: `digest.md.j2` per §7.3.1; write `~/.chiron/digests/digest-<date>.md`; terminal prints path + 3-line summary only.
   - Accept: golden-file test (fixed DigestData → exact md); CLI prints path + 3 lines, nothing more.
   - Verify: pytest + **generate a real digest from real history**.

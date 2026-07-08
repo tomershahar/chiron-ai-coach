@@ -75,9 +75,10 @@ class Session:
 
     @property
     def name(self) -> str:
-        """Digest display name: project + first user prompt, truncated (SPEC assumption 6)."""
+        """Digest display name: project + first line of first user prompt (SPEC assumption 6)."""
         first = next((t.text for t in self.turns if t.role == "user"), "")
-        return f"{self.project}: {first[:SESSION_NAME_PROMPT_CHARS]}"
+        first_line = first.strip().splitlines()[0] if first.strip() else ""
+        return f"{self.project}: {first_line[:SESSION_NAME_PROMPT_CHARS]}"
 
 
 @dataclass
