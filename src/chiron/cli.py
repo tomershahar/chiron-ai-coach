@@ -9,7 +9,8 @@ import click
 from chiron import __version__, db
 from chiron.backfill import parse_history
 from chiron.config import load_config
-from chiron.digest import build_digest
+from chiron.digest import build_digest, pattern_rate
+from chiron.models import Commitment, Pattern
 from chiron.render import write_digest
 
 
@@ -115,3 +116,38 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None) -> None:
     else:
         click.echo(f"No friction patterns flagged across {data.sessions_analyzed} sessions.")
     click.echo("Pick next habit: chiron commit <pattern>  (options listed in the digest)")
+
+
+@main.command()
+@click.argument("pattern_slug", metavar="PATTERN")
+@click.option("--last", "last", default="7d", help="Period the committed rate is measured over.")
+@click.option(
+    "--db-path",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Override the SQLite path from ~/.chironrc.",
+)
+def commit(pattern_slug: str, last: str, db_path: Path | None) -> None:
+    """Commit to one trackable habit; next week's digest leads with how it moved."""
+    valid = {p.value: p for p in Pattern.trackable()}
+    if pattern_slug not in valid:
+        options = "\n  ".join(valid)
+        raise click.ClickException(
+            f"'{pattern_slug}' is not a trackable pattern. Pick one of:\n  {options}"
+        )
+    pattern = valid[pattern_slug]
+
+    cfg = load_config()
+    now = datetime.now()
+    since = _parse_since(last)
+    assert since is not None
+
+    conn = db.connect((db_path or cfg.db_path).expanduser())
+    sessions = db.load_sessions(conn, since=since)
+    num, den = pattern_rate(sessions, pattern)
+    db.save_commitment(
+        conn,
+        Commitment(pattern=pattern, rate_num=num, rate_den=den, period_start=since, period_end=now),
+    )
+    click.echo(f"Committed to: {pattern.title} — current rate {num}/{den} sessions (last {last}).")
+    click.echo("Next week's digest will lead with whether this moved.")
