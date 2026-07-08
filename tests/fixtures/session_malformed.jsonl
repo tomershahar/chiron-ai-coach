@@ -1,0 +1,10 @@
+{"type":"mode","mode":"normal","sessionId":"fix-mal-003"}
+{"type":"queue-operation","operation":"enqueue","content":"queued prompt","sessionId":"fix-mal-003","timestamp":"2026-07-04T09:00:00.000Z"}
+{"type":"user","uuid":"m1","parentUuid":null,"sessionId":"fix-mal-003","timestamp":"2026-07-04T09:00:01.000Z","message":{"role":"user","content":"rename the config loader"}}
+this line is not json at all {{{
+{"type":"attachment","uuid":"m2","sessionId":"fix-mal-003","timestamp":"2026-07-04T09:00:02.000Z","attachment":{"type":"hook_success","hookName":"SessionStart:startup","stdout":"hook ran"}}
+{"type":"assistant","uuid":"m3","parentUuid":"m1","sessionId":"fix-mal-003","timestamp":"2026-07-04T09:00:05.000Z","message":{"role":"assistant","model":"claude-sonnet-5","content":[{"type":"thinking","thinking":"internal reasoning that must never surface"},{"type":"text","text":"Renaming it now."}]}}
+{"type":"user","uuid":"m4"
+{"type":"some-future-record-kind","uuid":"m5","sessionId":"fix-mal-003","payload":{"unknown":true}}
+{"type":"user","uuid":"m6","parentUuid":"m3","sessionId":"fix-mal-003","timestamp":"2026-07-04T09:03:00.000Z","message":{"role":"user","content":"stop, wrong file - I said the loader in config/, not settings.py"}}
+{"type":"last-prompt","leafUuid":"aaaa0000-0000-0000-0000-000000000003","sessionId":"fix-mal-003"}
