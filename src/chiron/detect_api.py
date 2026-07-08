@@ -49,8 +49,11 @@ Runner = Callable[..., subprocess.CompletedProcess]
 def _call_claude(prompt: str, runner: Runner) -> str | None:
     """Run claude -p, return the result text, or None on any failure."""
     try:
+        # Prompt goes via stdin: a 300-turn skeleton as an argv argument can
+        # exceed ARG_MAX.
         proc = runner(
-            [CLAUDE_BIN, "-p", prompt, "--output-format", "json", "--model", CLAUDE_MODEL],
+            [CLAUDE_BIN, "-p", "--output-format", "json", "--model", CLAUDE_MODEL],
+            input=prompt,
             capture_output=True,
             text=True,
             timeout=TIMEOUT_SECONDS,

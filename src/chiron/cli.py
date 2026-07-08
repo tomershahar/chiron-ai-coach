@@ -9,6 +9,7 @@ import click
 from chiron import __version__, db
 from chiron.backfill import parse_history
 from chiron.config import load_config
+from chiron.detect_api import evaluate_sessions, generate_counterfactual
 from chiron.digest import build_digest, pattern_rate, weekly_rates
 from chiron.models import Commitment, Pattern
 from chiron.render import write_digest
@@ -85,7 +86,14 @@ def backfill(since: str | None, history_root: Path | None, db_path: Path | None)
     default=None,
     help="Override the digest output dir from ~/.chironrc.",
 )
-def digest(last: str, db_path: Path | None, output_dir: Path | None) -> None:
+@click.option(
+    "--api/--no-api",
+    "use_api",
+    default=True,
+    help="API-assisted patterns send stripped session skeletons to claude -p; "
+    "--no-api keeps everything local.",
+)
+def digest(last: str, db_path: Path | None, output_dir: Path | None, use_api: bool) -> None:
     """Generate the weekly digest. The file is the artifact; this prints a pointer."""
     cfg = load_config()
     now = datetime.now()
@@ -96,7 +104,22 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None) -> None:
     sessions = db.load_sessions(conn, since=since)
     commitment = db.latest_commitment(conn)
 
-    data = build_digest(sessions, period_start=since, period_end=now, commitment=commitment)
+    api_findings, notices = evaluate_sessions(sessions) if use_api else ([], [])
+
+    data = build_digest(
+        sessions,
+        period_start=since,
+        period_end=now,
+        commitment=commitment,
+        api_findings=api_findings,
+    )
+    if use_api and data.top and data.top.examples:
+        # The counterfactual rewrites a real prompt from a session where the top
+        # pattern actually occurred — the first example names that session.
+        example_name = data.top.examples[0].session_name
+        example_session = next((s for s in sessions if s.name == example_name), None)
+        if example_session:
+            data.top.counterfactual = generate_counterfactual(example_session, data.top.pattern)
     paths = write_digest(data, (output_dir or cfg.output_dir).expanduser(), cfg.formats)
 
     for path in paths:
@@ -116,6 +139,8 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None) -> None:
     else:
         click.echo(f"No friction patterns flagged across {data.sessions_analyzed} sessions.")
     click.echo("Pick next habit: chiron commit <pattern>  (options listed in the digest)")
+    for notice in notices:
+        click.echo(f"note: {notice}")
 
 
 @main.command()

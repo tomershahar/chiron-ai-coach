@@ -20,6 +20,7 @@ def fake_runner(result_text: str, returncode: int = 0):
     def run(cmd, **kwargs):
         assert cmd[0] == "claude" and "-p" in cmd
         assert "--output-format" in cmd and "json" in cmd
+        assert kwargs.get("input")  # prompt must travel via stdin, not argv (ARG_MAX)
         payload = json.dumps({"type": "result", "result": result_text})
         return subprocess.CompletedProcess(cmd, returncode, stdout=payload, stderr="")
 
