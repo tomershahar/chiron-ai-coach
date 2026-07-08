@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chiron Weekly Digest — {{ data.period_end.strftime("%-d %b %Y") }}</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.6 -apple-system, "Segoe UI", sans-serif; max-width: 44rem;
+         margin: 2rem auto; padding: 0 1.25rem; }
+  h1 { font-size: 1.5rem; border-bottom: 2px solid currentColor; padding-bottom: .4rem; }
+  h2 { font-size: 1.15rem; margin-top: 2rem; }
+  h3 { font-size: 1rem; margin-top: 1.4rem; }
+  .meta { opacity: .7; }
+  .mode { font-style: italic; opacity: .8; }
+  .warn { border-left: 4px solid #c60; padding: .4rem .8rem; opacity: .9; }
+  .rate { font-weight: 600; }
+  .good { border-left: 4px solid #2a7; padding: .2rem .8rem; }
+  .slip { border-left: 4px solid #c33; padding: .2rem .8rem; }
+  ol li, ul li { margin: .4rem 0; }
+  code { font-family: ui-monospace, monospace; background: rgba(127,127,127,.15);
+         padding: .1rem .35rem; border-radius: 4px; }
+  blockquote { margin: .6rem 0; padding: .5rem .9rem; white-space: pre-line;
+               background: rgba(127,127,127,.1); border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>Chiron Weekly Digest</h1>
+<p class="meta">Period: {{ data.period_start.strftime("%-d %b") }} – {{ data.period_end.strftime("%-d %b %Y") }}<br>
+Sessions analyzed: {{ data.sessions_analyzed }}</p>
+
+{% if data.habit %}
+<h2>Last week's habit: {{ data.habit.pattern.title }}</h2>
+<p class="rate">Committed rate: {{ data.habit.old_num }}/{{ data.habit.old_den }} sessions →
+This week: {{ data.habit.new_num }}/{{ data.habit.new_den }} sessions
+{{ "✅ improved" if data.habit.improved else "— not yet moving" }}</p>
+{% if data.habit.good_example %}
+<p class="good">Good example: <strong>{{ data.habit.good_example.session_name }}</strong> — {{ data.habit.good_example.snippet }}</p>
+{% endif %}
+{% if data.habit.slipping_example %}
+<p class="slip">Still slipping: <strong>{{ data.habit.slipping_example.session_name }}</strong> — “{{ data.habit.slipping_example.snippet }}”</p>
+{% endif %}
+{% endif %}
+
+{% if data.top %}
+<h2>This week's top pattern: {{ data.top.pattern.title }}</h2>
+<p>Appeared in {{ data.top.session_count }} of {{ data.top.total_sessions }} sessions.
+<span class="mode">{{ "Detected locally — nothing left this machine." if data.top.mode == "local" else "Detected via API-assisted analysis." }}</span></p>
+{% if data.top.experimental %}
+<p class="warn">⚠️ Experimental pattern — lower confidence than the others; don't over-trust it yet.</p>
+{% endif %}
+<h3>Examples</h3>
+<ol>
+{% for e in data.top.examples %}
+  <li><strong>{{ e.session_name }}</strong> — “{{ e.snippet }}”</li>
+{% endfor %}
+</ol>
+{% if data.top.counterfactual %}
+<h3>Golden counterfactual</h3>
+<blockquote>{{ data.top.counterfactual }}</blockquote>
+{% endif %}
+<h3>Why it matters</h3>
+<p>{{ data.top.pattern.why }}</p>
+{% else %}
+<p>No friction patterns flagged this period. Either a clean week or the detectors need tuning — trust your memory over the tool for now.</p>
+{% endif %}
+
+<h2>Habit commitment</h2>
+<p>Pick <strong>one</strong> to track next week, then run the command:</p>
+<ul>
+{% for p in data.commitment_options %}
+  <li>☐ {{ p.title }} — <code>chiron commit {{ p.value }}</code></li>
+{% endfor %}
+</ul>
+</body>
+</html>
