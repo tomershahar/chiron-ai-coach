@@ -31,10 +31,23 @@ class Pattern(Enum):
     def title(self) -> str:
         return self.value.replace("-", " ").capitalize()
 
+    @property
+    def why(self) -> str:
+        return _WHY[self]
+
     @classmethod
     def trackable(cls) -> tuple["Pattern", ...]:
         """The four patterns a habit commitment may target (PRD §7.3.1 pick list)."""
         return tuple(p for p in cls if p is not cls.PREMATURE_IMPLEMENTATION)
+
+
+_WHY = {
+    Pattern.WEAK_VALIDATION: "Unvalidated changes surface as bugs later, when they cost more to trace.",
+    Pattern.CORRECTION_LOOP: "Likely cost: extra correction turns and rework.",
+    Pattern.MISSING_SUCCESS_CRITERIA: "Without a stated 'good', Claude optimizes for a guess.",
+    Pattern.LATE_CONSTRAINTS: "Constraints arriving after the first attempt force rework of finished output.",
+    Pattern.PREMATURE_IMPLEMENTATION: "Output produced before the plan settles usually gets thrown away.",
+}
 
 
 @dataclass

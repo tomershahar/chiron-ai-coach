@@ -1,0 +1,55 @@
+# Chiron Weekly Digest
+
+Period: {{ data.period_start.strftime("%-d %b") }} – {{ data.period_end.strftime("%-d %b %Y") }}
+Sessions analyzed: {{ data.sessions_analyzed }}
+{% if data.habit %}
+
+## Last week's habit: {{ data.habit.pattern.title }}
+
+Committed rate: {{ data.habit.old_num }}/{{ data.habit.old_den }} sessions → This week: {{ data.habit.new_num }}/{{ data.habit.new_den }} sessions {{ "✅ improved" if data.habit.improved else "— not yet moving" }}
+{% if data.habit.good_example %}
+
+Good example: **{{ data.habit.good_example.session_name }}** — {{ data.habit.good_example.snippet }}
+{% endif %}
+{% if data.habit.slipping_example %}
+
+Still slipping: **{{ data.habit.slipping_example.session_name }}** — "{{ data.habit.slipping_example.snippet }}"
+{% endif %}
+{% endif %}
+{% if data.top %}
+
+## This week's top pattern: {{ data.top.pattern.title }}
+
+Appeared in {{ data.top.session_count }} of {{ data.top.total_sessions }} sessions. _{{ "Detected locally — nothing left this machine." if data.top.mode == "local" else "Detected via API-assisted analysis." }}_
+{% if data.top.experimental %}
+
+> ⚠️ Experimental pattern — lower confidence than the others; don't over-trust it yet.
+{% endif %}
+
+### Examples
+
+{% for e in data.top.examples %}
+{{ loop.index }}. **{{ e.session_name }}** — "{{ e.snippet }}"
+{% endfor %}
+{% if data.top.counterfactual %}
+
+### Golden counterfactual
+
+{{ data.top.counterfactual }}
+{% endif %}
+
+### Why it matters
+
+{{ data.top.pattern.why }}
+{% else %}
+
+No friction patterns flagged this period. Either a clean week or the detectors need tuning — trust your memory over the tool for now.
+{% endif %}
+
+## Habit commitment
+
+Pick **one** to track next week, then run the command:
+
+{% for p in data.commitment_options %}
+- [ ] {{ p.title }} — `chiron commit {{ p.value }}`
+{% endfor %}

@@ -126,9 +126,5 @@ def build_digest(
 
 def pattern_rate(sessions: list[Session], pattern: Pattern) -> tuple[int, int]:
     """(sessions flagged, sessions total) for one pattern — used by commit and trend."""
-    flagged = sum(
-        1
-        for s in sessions
-        if any(f.pattern is pattern for f in detect_all_local(s))
-    )
+    flagged = sum(1 for s in sessions if any(f.pattern is pattern for f in detect_all_local(s)))
     return flagged, len(sessions)
