@@ -1,1 +1,134 @@
-"""digest: see SPEC.md."""
+"""Assemble digest data: habit check first, then this week's top pattern (PRD §7.3).
+
+Pure over parsed sessions — no I/O. API-assisted findings arrive as a parameter
+so local-only mode is just "don't pass any".
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from chiron import heuristics
+from chiron.detect_local import detect_all_local
+from chiron.models import Commitment, DetectionMode, Finding, Pattern, Session
+
+
+@dataclass
+class Example:
+    session_name: str
+    snippet: str
+
+
+@dataclass
+class TopPattern:
+    pattern: Pattern
+    session_count: int
+    total_sessions: int
+    examples: list[Example]
+    mode: DetectionMode
+    experimental: bool
+    counterfactual: str | None = None  # golden rewrite, generated in API mode
+
+
+@dataclass
+class HabitCheck:
+    pattern: Pattern
+    old_num: int
+    old_den: int
+    new_num: int
+    new_den: int
+    good_example: Example | None
+    slipping_example: Example | None
+
+    @property
+    def improved(self) -> bool:
+        old = self.old_num / self.old_den if self.old_den else 0.0
+        new = self.new_num / self.new_den if self.new_den else 0.0
+        return new < old
+
+
+@dataclass
+class DigestData:
+    period_start: datetime
+    period_end: datetime
+    sessions_analyzed: int
+    habit: HabitCheck | None = None
+    top: TopPattern | None = None
+    commitment_options: tuple[Pattern, ...] = field(default_factory=Pattern.trackable)
+
+
+def build_digest(
+    sessions: list[Session],
+    period_start: datetime,
+    period_end: datetime,
+    commitment: Commitment | None = None,
+    api_findings: list[Finding] | None = None,
+) -> DigestData:
+    findings: list[Finding] = []
+    for session in sessions:
+        findings.extend(detect_all_local(session))
+    findings.extend(api_findings or [])
+
+    by_pattern: dict[Pattern, list[Finding]] = defaultdict(list)
+    for f in findings:
+        by_pattern[f.pattern].append(f)
+
+    names = {s.id: s.name for s in sessions}
+
+    def examples_for(pattern: Pattern) -> list[Example]:
+        seen: set[str] = set()
+        examples = []
+        for f in by_pattern[pattern]:
+            if f.session_id in seen or not f.evidence:
+                continue
+            seen.add(f.session_id)
+            examples.append(Example(names.get(f.session_id, f.session_id), f.evidence[0]))
+            if len(examples) >= heuristics.MAX_EXAMPLES:
+                break
+        return examples
+
+    data = DigestData(
+        period_start=period_start,
+        period_end=period_end,
+        sessions_analyzed=len(sessions),
+    )
+
+    if commitment:
+        hits = {f.session_id for f in by_pattern.get(commitment.pattern, [])}
+        good = next((s for s in sessions if s.id not in hits), None)
+        slipping = examples_for(commitment.pattern)
+        data.habit = HabitCheck(
+            pattern=commitment.pattern,
+            old_num=commitment.rate_num,
+            old_den=commitment.rate_den,
+            new_num=len(hits),
+            new_den=len(sessions),
+            good_example=Example(good.name, "no recurrence in this session") if good else None,
+            slipping_example=slipping[0] if slipping else None,
+        )
+
+    ranked = sorted(
+        by_pattern.items(),
+        key=lambda kv: (-len({f.session_id for f in kv[1]}), kv[0].value),
+    )
+    if ranked:
+        pattern, pattern_findings = ranked[0]
+        data.top = TopPattern(
+            pattern=pattern,
+            session_count=len({f.session_id for f in pattern_findings}),
+            total_sessions=len(sessions),
+            examples=examples_for(pattern),
+            mode=pattern.mode,
+            experimental=pattern.experimental,
+        )
+    return data
+
+
+def pattern_rate(sessions: list[Session], pattern: Pattern) -> tuple[int, int]:
+    """(sessions flagged, sessions total) for one pattern — used by commit and trend."""
+    flagged = sum(
+        1
+        for s in sessions
+        if any(f.pattern is pattern for f in detect_all_local(s))
+    )
+    return flagged, len(sessions)
