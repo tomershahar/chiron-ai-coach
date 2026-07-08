@@ -51,3 +51,4 @@ RESPONSE_SUMMARY_MAX_CHARS = 200  # fixed short form of assistant turns, never f
 
 # --- Digest ---
 MAX_EXAMPLES = 3  # examples per finding / digest section
+EVIDENCE_SNIPPET_CHARS = 120  # max length of a quoted user-turn snippet
