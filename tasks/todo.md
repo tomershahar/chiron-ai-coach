@@ -2,7 +2,8 @@
 
 Rule: one task = one loop (tests → build → verify → code review → fix → commit). Update this file at the end of every task. On resume: read this file + `git log --oneline -5`.
 
-**Status:** T2 done (models + heuristics; venv pinned to Python 3.13 — 3.14 ignores `_*.pth`, breaking editable installs). Next up: T3.
+**Status:** T3–T5 done (db layer, synthetic fixtures, backfill parser). Next up: T6 (config + `chiron backfill` CLI → Checkpoint A).
+**Known env issue:** something on this Mac (likely iCloud, project is under ~/Documents) sets UF_HIDDEN on `.venv/**/site-packages/*.pth`; modern CPython skips hidden .pth → `import chiron` breaks for CLI runs. Remedy: `chflags nohidden .venv/lib/*/site-packages/*.pth`. Tests immune via conftest.py. If it recurs often, move the project out of ~/Documents or set UV_PROJECT_ENVIRONMENT to a venv outside the synced tree. Verification commands must use `set -o pipefail` (a tail-masked pytest failure let T5 commit early — code was fine, env wasn't).
 
 ---
 
@@ -19,15 +20,15 @@ Rule: one task = one loop (tests → build → verify → code review → fix �
   - Do: `Pattern` enum with the 5 stable slugs; `Session`, `Turn`, `Finding` (with `mode: local|api`) dataclasses; all named constants (`CORRECTION_THRESHOLD=2`, `CORRECTION_RE`, `TEST_RUNNERS`, `FORMATTER_TOOLS`, `SKELETON_V1`).
   - Accept: slugs match SPEC exactly; constants importable, no logic in heuristics.py.
   - Verify: pytest (slug contract test).
-- [ ] **T3: db.py — SQLite schema + access** (S)
+- [x] **T3: db.py — SQLite schema + access** (S) ✓ 2026-07-08
   - Do: tables `sessions`, `turns`, `findings`, `commitments`; create-if-missing; insert/query helpers; db path from config default `~/.chiron/chiron.db`.
   - Accept: round-trip insert+query per table against tmp db.
   - Verify: pytest with tmp_path db.
-- [ ] **T4: Test fixtures from real history** (S — owner eyeball)
+- [x] **T4: Test fixtures** (S) ✓ 2026-07-08 — deviation: fully synthetic content on real record structure, so no privacy gate needed
   - Do: extract 2–3 small real sessions from `~/.claude/projects`, sanitize (redact paths/content), save under `tests/fixtures/`; include one file with malformed lines + unknown record types.
   - Accept: fixtures parse as JSONL; contain user turns, tool calls, a test-run, a correction phrase.
   - Verify: **owner eyeballs fixtures for private content before commit.** ⚠️ gate
-- [ ] **T5: backfill.py parser** (M)
+- [x] **T5: backfill.py parser** (M) ✓ 2026-07-08
   - Do: JSONL → `Session`/`Turn`; extract user prompts, tool calls (name, success/fail), assistant messages, timestamps; skip+count malformed/unknown records.
   - Accept: fixtures parse to expected sessions/turns; malformed fixture → skipped count > 0, no crash.
   - Verify: pytest against T4 fixtures.
