@@ -9,7 +9,7 @@ import click
 from chiron import __version__, db
 from chiron.backfill import parse_history
 from chiron.config import load_config
-from chiron.digest import build_digest, pattern_rate
+from chiron.digest import build_digest, pattern_rate, weekly_rates
 from chiron.models import Commitment, Pattern
 from chiron.render import write_digest
 
@@ -151,3 +151,27 @@ def commit(pattern_slug: str, last: str, db_path: Path | None) -> None:
     )
     click.echo(f"Committed to: {pattern.title} — current rate {num}/{den} sessions (last {last}).")
     click.echo("Next week's digest will lead with whether this moved.")
+
+
+@main.command()
+@click.option(
+    "--db-path",
+    type=click.Path(path_type=Path),
+    default=None,
+    help="Override the SQLite path from ~/.chironrc.",
+)
+def trend(db_path: Path | None) -> None:
+    """Weekly rate table for the committed habit (PRD §7.6)."""
+    cfg = load_config()
+    conn = db.connect((db_path or cfg.db_path).expanduser())
+    commitment = db.latest_commitment(conn)
+    if commitment is None:
+        click.echo("No habit committed yet — run `chiron commit <pattern>` after your next digest.")
+        return
+
+    rows = weekly_rates(db.load_sessions(conn), commitment.pattern)
+    click.echo(f"Trend: {commitment.pattern.title}\n")
+    click.echo("| Week | Rate | Sessions |")
+    click.echo("|------|------|----------|")
+    for label, num, den in rows:
+        click.echo(f"| {label} | {num}/{den} | {den} |")

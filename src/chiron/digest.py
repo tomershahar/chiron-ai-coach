@@ -134,3 +134,14 @@ def pattern_rate(sessions: list[Session], pattern: Pattern) -> tuple[int, int]:
     """(sessions flagged, sessions total) for one pattern — used by commit and trend."""
     flagged = sum(1 for s in sessions if any(f.pattern is pattern for f in detect_all_local(s)))
     return flagged, len(sessions)
+
+
+def weekly_rates(sessions: list[Session], pattern: Pattern) -> list[tuple[str, int, int]]:
+    """Per ISO-week (label, flagged, total) rows for the tracked pattern (PRD §7.6)."""
+    weeks: dict[str, list[Session]] = defaultdict(list)
+    for s in sessions:
+        if s.started_at is None:
+            continue
+        year, week, _ = s.started_at.isocalendar()
+        weeks[f"{year}-W{week:02d}"].append(s)
+    return [(label, *pattern_rate(weeks[label], pattern)) for label in sorted(weeks)]
