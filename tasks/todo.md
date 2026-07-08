@@ -1,0 +1,95 @@
+# Chiron v0.1 — Task List & Running Status
+
+Rule: one task = one loop (tests → build → verify → code review → fix → commit). Update this file at the end of every task. On resume: read this file + `git log --oneline -5`.
+
+**Status:** T1 done (scaffold: uv project, CLI stub, module stubs, git init). Next up: T2.
+
+---
+
+## Phase 0 — Scaffold
+
+- [x] **T1: Project scaffold** (S) ✓ 2026-07-08
+  - Do: `git init`; `pyproject.toml` (uv, click, jinja2; dev: pytest, ruff); `src/chiron/` package with empty modules per SPEC structure; `chiron --version` works; `.gitignore` (incl. `~/.chiron` never applies, but `*.db`, `__pycache__`, `.venv`).
+  - Accept: `uv run chiron --version` prints version; `uv run pytest` runs (0 tests OK); ruff clean.
+  - Verify: run both commands. Commit: includes SPEC.md, PRD.md, tasks/.
+
+## Phase 1 — Data foundation
+
+- [ ] **T2: models.py + heuristics.py** (S)
+  - Do: `Pattern` enum with the 5 stable slugs; `Session`, `Turn`, `Finding` (with `mode: local|api`) dataclasses; all named constants (`CORRECTION_THRESHOLD=2`, `CORRECTION_RE`, `TEST_RUNNERS`, `FORMATTER_TOOLS`, `SKELETON_V1`).
+  - Accept: slugs match SPEC exactly; constants importable, no logic in heuristics.py.
+  - Verify: pytest (slug contract test).
+- [ ] **T3: db.py — SQLite schema + access** (S)
+  - Do: tables `sessions`, `turns`, `findings`, `commitments`; create-if-missing; insert/query helpers; db path from config default `~/.chiron/chiron.db`.
+  - Accept: round-trip insert+query per table against tmp db.
+  - Verify: pytest with tmp_path db.
+- [ ] **T4: Test fixtures from real history** (S — owner eyeball)
+  - Do: extract 2–3 small real sessions from `~/.claude/projects`, sanitize (redact paths/content), save under `tests/fixtures/`; include one file with malformed lines + unknown record types.
+  - Accept: fixtures parse as JSONL; contain user turns, tool calls, a test-run, a correction phrase.
+  - Verify: **owner eyeballs fixtures for private content before commit.** ⚠️ gate
+- [ ] **T5: backfill.py parser** (M)
+  - Do: JSONL → `Session`/`Turn`; extract user prompts, tool calls (name, success/fail), assistant messages, timestamps; skip+count malformed/unknown records.
+  - Accept: fixtures parse to expected sessions/turns; malformed fixture → skipped count > 0, no crash.
+  - Verify: pytest against T4 fixtures.
+- [ ] **T6: config.py + `chiron backfill` CLI** (S)
+  - Do: `~/.chironrc` TOML load with defaults (`history_root=~/.claude/projects`, output dir, formats); wire parser → db; `--since` filter; summary line (sessions, turns, skipped).
+  - Accept: command runs end-to-end on fixtures dir via `history_root` override.
+  - Verify: pytest + **run on real history on this machine**.
+
+### ✅ Checkpoint A: real backfill ingests full local history, sane counts. Commit tag-worthy.
+
+## Phase 2 — First digest (local-only vertical slice)
+
+- [ ] **T7: detect_local — correction loop** (S)
+  - Accept: ≥`CORRECTION_THRESHOLD` keyword hits in one session → Finding(mode=local) with up to 3 examples; below threshold → None.
+  - Verify: pytest.
+- [ ] **T8: detect_local — weak validation** (S)
+  - Accept: exact-command match vs `TEST_RUNNERS` (no substring "test"); file-read counts only if not followed by edit to same file; `FORMATTER_TOOLS` never count; session with no validation signal → Finding.
+  - Verify: pytest incl. `latest.py` false-positive case.
+- [ ] **T9: digest.py assembler** (M)
+  - Do: select sessions in period; run detectors; pick top pattern by session count; pick 2–3 examples; golden counterfactual placeholder text (real generation is T16, needs claude); structured commitment list (4 trackable slugs).
+  - Accept: given fixture db → DigestData object matching §7.3.1 fields, no habit-check section when nothing committed.
+  - Verify: pytest.
+- [ ] **T10: render.py md + `chiron digest` CLI** (M)
+  - Do: `digest.md.j2` per §7.3.1; write `~/.chiron/digests/digest-<date>.md`; terminal prints path + 3-line summary only.
+  - Accept: golden-file test (fixed DigestData → exact md); CLI prints path + 3 lines, nothing more.
+  - Verify: pytest + **generate a real digest from real history**.
+
+### ✅ Checkpoint B (owner): read the real digest. Accurate against memory? Tune heuristics.py constants here.
+
+## Phase 3 — Habit loop
+
+- [ ] **T11: `chiron commit <pattern>`** (S)
+  - Accept: accepts only 4 trackable slugs (not premature-implementation); stores slug + measured rate (x/y sessions) + period; bad slug → helpful error listing valid ones.
+  - Verify: pytest.
+- [ ] **T12: habit check in digest** (S)
+  - Accept: with a stored commitment, digest leads with habit-check section: stored rate vs fresh rate, one good example, one still-slipping example; golden test updated.
+  - Verify: pytest + real run after a real `chiron commit`.
+- [ ] **T13: `chiron trend`** (S)
+  - Accept: markdown table, one row per week, rate of committed pattern; empty state = short notice.
+  - Verify: pytest.
+
+## Phase 4 — API-assisted + HTML
+
+- [ ] **T14: skeleton.py stripper** (M)
+  - Accept: SKELETON_V1 schema exactly (user turns verbatim; tool calls → name + one-line + success/fail; assistant → fixed short summary); file dumps/logs/stdout provably absent from output.
+  - Verify: pytest with a heavy-payload fixture.
+- [ ] **T15: detect_api.py** (M)
+  - Do: build prompt from skeleton, call `claude -p --output-format json --model haiku` via subprocess, parse findings for the 3 semantic patterns; missing CLI or bad JSON → skip with notice (never crash).
+  - Accept: mocked-subprocess tests for happy path, malformed response, missing binary.
+  - Verify: pytest (mocked) + one real smoke call on one session.
+- [ ] **T16: API findings into digest** (S)
+  - Accept: findings tagged `api` visibly in output; premature-implementation marked experimental; golden counterfactual generated from session context via the same claude path; local-only mode still works with a notice.
+  - Verify: pytest + real digest with API mode on.
+- [ ] **T17: HTML render** (S)
+  - Accept: self-contained `.html` (inline CSS, no external assets) from same DigestData; CLI prints both paths + 3-line summary.
+  - Verify: pytest + open the real file.
+
+## Phase 5 — Hardening + handoff
+
+- [ ] **T18: fail-silent pass + README + UAT prep** (M)
+  - Do: sweep edge cases (empty history, missing `~/.chironrc`, missing claude, empty period); README quickstart (install, backfill, weekly loop); verify all 6 SPEC success criteria on real history.
+  - Accept: all SPEC success criteria demonstrably pass; no traceback reachable by any missing-dependency path.
+  - Verify: pytest + scripted end-to-end run on real history.
+
+### ✅ Checkpoint C: owner UAT — run the weekly loop for real (PRD §12 thresholds start counting here).

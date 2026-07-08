@@ -1,0 +1,1 @@
+"""digest: see SPEC.md."""
