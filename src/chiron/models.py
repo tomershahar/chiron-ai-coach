@@ -68,6 +68,18 @@ class Session:
 
 
 @dataclass
+class Commitment:
+    """A tracked habit: the pattern plus its measured rate when committed (plan: stored-vs-fresh)."""
+
+    pattern: Pattern
+    rate_num: int
+    rate_den: int
+    period_start: datetime
+    period_end: datetime
+    created_at: datetime | None = None
+
+
+@dataclass
 class Finding:
     pattern: Pattern
     mode: DetectionMode
