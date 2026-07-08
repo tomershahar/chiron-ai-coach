@@ -2,7 +2,7 @@
 
 Rule: one task = one loop (tests → build → verify → code review → fix → commit). Update this file at the end of every task. On resume: read this file + `git log --oneline -5`.
 
-**Status:** Phase 2 complete (T6–T10). Checkpoint A passed (11 real sessions, 1243 turns, 0 unparseable). Heuristics tuned on real data at Checkpoint B: CORRECTION_RE tightened (bare no/wrong false-positived on pasted docs), CORRECTION_MAX_TURN_CHARS=400 added, system-injected user turns dropped at parse, evidence snippets centered on match. **Awaiting owner Checkpoint B verdict** (does the real digest feel accurate?). Next up: T11 (chiron commit).
+**Status:** Phase 3 complete (T11–T13: commit, habit check, trend). Checkpoint B passed — owner confirmed the weak-validation example was accurate. Next up: T14 (skeleton stripper) → T15 (detect_api via claude -p) → T16 (API findings in digest) → T17 (HTML).
 **Known env issue (RESOLVED):** iCloud file provider sets UF_HIDDEN on freshly written `site-packages/*.pth` under ~/Documents; CPython skips hidden .pth → editable install breaks after every `uv sync`. **Fix in use: `export UV_PROJECT_ENVIRONMENT=~/.venvs/chiron`** (venv outside the synced tree — confirmed unaffected). Tests also immune via conftest.py; `uv tool install` unaffected. Verification commands must use `set -o pipefail` (a tail-masked pytest failure let T5 commit early — code was fine, env wasn't).
 
 ---
@@ -60,13 +60,13 @@ Rule: one task = one loop (tests → build → verify → code review → fix �
 
 ## Phase 3 — Habit loop
 
-- [ ] **T11: `chiron commit <pattern>`** (S)
+- [x] **T11: `chiron commit <pattern>`** (S) ✓ 2026-07-08
   - Accept: accepts only 4 trackable slugs (not premature-implementation); stores slug + measured rate (x/y sessions) + period; bad slug → helpful error listing valid ones.
   - Verify: pytest.
-- [ ] **T12: habit check in digest** (S)
+- [x] **T12: habit check in digest** (S) ✓ 2026-07-08 — good example prefers real-work sessions
   - Accept: with a stored commitment, digest leads with habit-check section: stored rate vs fresh rate, one good example, one still-slipping example; golden test updated.
   - Verify: pytest + real run after a real `chiron commit`.
-- [ ] **T13: `chiron trend`** (S)
+- [x] **T13: `chiron trend`** (S) ✓ 2026-07-08
   - Accept: markdown table, one row per week, rate of committed pattern; empty state = short notice.
   - Verify: pytest.
 
