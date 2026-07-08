@@ -1,0 +1,96 @@
+import json
+import subprocess
+from datetime import datetime
+
+from chiron import detect_api
+from chiron.detect_api import evaluate_session, evaluate_sessions, generate_counterfactual
+from chiron.models import Pattern, Session, Turn
+
+
+def session() -> Session:
+    return Session(
+        id="s1",
+        project="demo",
+        started_at=datetime(2026, 7, 2),
+        turns=[Turn(role="user", text="clean this up")],
+    )
+
+
+def fake_runner(result_text: str, returncode: int = 0):
+    def run(cmd, **kwargs):
+        assert cmd[0] == "claude" and "-p" in cmd
+        assert "--output-format" in cmd and "json" in cmd
+        payload = json.dumps({"type": "result", "result": result_text})
+        return subprocess.CompletedProcess(cmd, returncode, stdout=payload, stderr="")
+
+    return run
+
+
+def test_happy_path_maps_slugs_to_api_findings() -> None:
+    reply = json.dumps(
+        {
+            "findings": [
+                {"pattern": "late-constraints", "evidence": "constraint arrived turn 5"},
+                {"pattern": "weak-validation", "evidence": "not an API slug, drop me"},
+                {"pattern": "made-up-slug", "evidence": "drop me too"},
+            ]
+        }
+    )
+    findings = evaluate_session(session(), runner=fake_runner(reply))
+    assert findings is not None
+    assert [f.pattern for f in findings] == [Pattern.LATE_CONSTRAINTS]
+    assert findings[0].mode == "api"
+    assert findings[0].evidence == ["constraint arrived turn 5"]
+
+
+def test_fenced_json_reply_is_parsed() -> None:
+    reply = '```json\n{"findings": []}\n```'
+    assert evaluate_session(session(), runner=fake_runner(reply)) == []
+
+
+def test_malformed_reply_returns_none_not_crash() -> None:
+    assert evaluate_session(session(), runner=fake_runner("sorry, I ate the JSON")) is None
+
+
+def test_nonzero_exit_returns_none() -> None:
+    assert evaluate_session(session(), runner=fake_runner("{}", returncode=1)) is None
+
+
+def test_timeout_returns_none() -> None:
+    def exploding(cmd, **kwargs):
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    assert evaluate_session(session(), runner=exploding) is None
+
+
+def test_missing_binary_degrades_with_notice(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: None)
+    findings, notices = evaluate_sessions([session()])
+    assert findings == []
+    assert "not found" in notices[0]
+
+
+def test_failures_are_counted_in_notices(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
+    findings, notices = evaluate_sessions([session(), session()], runner=fake_runner("garbage"))
+    assert findings == []
+    assert "2 session(s)" in notices[0]
+
+
+def test_counterfactual_formats_instead_try(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
+    reply = json.dumps(
+        {"instead_of": "clean this up", "try": "Refactor for readability only; keep the API."}
+    )
+    out = generate_counterfactual(session(), Pattern.LATE_CONSTRAINTS, runner=fake_runner(reply))
+    assert out is not None
+    assert out.startswith('Instead of: "clean this up"')
+    assert 'Try: "Refactor for readability only; keep the API."' in out
+
+
+def test_counterfactual_failure_is_none(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
+    assert (
+        generate_counterfactual(session(), Pattern.LATE_CONSTRAINTS, runner=fake_runner("nope"))
+        is None
+    )
