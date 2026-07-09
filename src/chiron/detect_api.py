@@ -31,7 +31,9 @@ Evaluate ONLY these three patterns:
 Be conservative — flag only clear cases.
 
 The "evidence" field must be a tiny story told TO the user in second person ("you"), 1–2
-plain sentences: what was already built, what arrived later, what had to be redone.
+plain sentences. "You" is ALWAYS the human user, never the assistant: describe what the
+user said or didn't say and when ("you asked for X, then only later mentioned Y"), and
+what got redone as a result. Never describe the assistant's work as "you".
 Never mention turn numbers, never write "User reveals/asks", never quote log lines.
 Good: "you'd already written the repo structure and README before mentioning the PDF
 might not be shareable — that one late sentence meant a rewritten README."
