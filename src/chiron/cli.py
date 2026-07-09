@@ -116,6 +116,7 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None, use_api: bo
     api_findings, notices = (
         evaluate_sessions(sessions, on_progress=_progress) if use_api else ([], [])
     )
+    db.save_findings(conn, api_findings)  # trend reads API patterns from here
 
     data = build_digest(
         sessions,
@@ -186,6 +187,7 @@ def commit(pattern_slug: str, last: str, db_path: Path | None) -> None:
         # must be measured the same way the habit check will measure it.
         click.echo(f"Measuring baseline via claude -p ({len(sessions)} sessions)…", err=True)
         findings, notices = evaluate_sessions(sessions)
+        db.save_findings(conn, findings)
         for notice in notices:
             click.echo(f"note: {notice}", err=True)
         hits = {f.session_id for f in findings if f.pattern is pattern}
@@ -216,9 +218,16 @@ def trend(db_path: Path | None) -> None:
         click.echo("No habit committed yet — run `chiron commit <pattern>` after your next digest.")
         return
 
-    rows = weekly_rates(db.load_sessions(conn), commitment.pattern)
+    rows = weekly_rates(
+        db.load_sessions(conn), commitment.pattern, stored_findings=db.load_findings(conn)
+    )
     click.echo(f"Trend: {commitment.pattern.title}\n")
     click.echo("| Week | Rate | Sessions |")
     click.echo("|------|------|----------|")
     for label, num, den in rows:
         click.echo(f"| {label} | {num}/{den} | {den} |")
+    if commitment.pattern.mode == "api":
+        click.echo(
+            "\nThis pattern is measured when a digest or baseline runs — weeks that were "
+            "never analyzed show 0. Run `chiron digest --last 60d` once to score history."
+        )

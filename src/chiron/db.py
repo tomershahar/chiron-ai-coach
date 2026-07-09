@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS findings (
     evidence TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_findings_pattern_session
+    ON findings(pattern, session_id);
 CREATE TABLE IF NOT EXISTS commitments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     pattern TEXT NOT NULL,
@@ -133,9 +135,11 @@ def load_sessions(
 
 
 def save_findings(conn: sqlite3.Connection, findings: list[Finding]) -> None:
+    """Persist findings; re-evaluating a session replaces its previous finding."""
     with conn:
         conn.executemany(
-            "INSERT INTO findings (pattern, mode, session_id, evidence) VALUES (?,?,?,?)",
+            "INSERT OR REPLACE INTO findings (pattern, mode, session_id, evidence)"
+            " VALUES (?,?,?,?)",
             [(f.pattern.value, f.mode, f.session_id, json.dumps(f.evidence)) for f in findings],
         )
 

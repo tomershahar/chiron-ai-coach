@@ -153,12 +153,29 @@ def pattern_rate(sessions: list[Session], pattern: Pattern) -> tuple[int, int]:
     return flagged, len(sessions)
 
 
-def weekly_rates(sessions: list[Session], pattern: Pattern) -> list[tuple[str, int, int]]:
-    """Per ISO-week (label, flagged, total) rows for the tracked pattern (PRD §7.6)."""
+def weekly_rates(
+    sessions: list[Session],
+    pattern: Pattern,
+    stored_findings: list[Finding] | None = None,
+) -> list[tuple[str, int, int]]:
+    """Per ISO-week (label, flagged, total) rows for the tracked pattern (PRD §7.6).
+
+    Local patterns are re-detected live (cheap). API patterns are counted from
+    stored findings — they're only measured when a digest or baseline runs, so
+    the caller must pass what the DB has.
+    """
     weeks: dict[str, list[Session]] = defaultdict(list)
     for s in sessions:
         if s.started_at is None:
             continue
         year, week, _ = s.started_at.isocalendar()
         weeks[f"{year}-W{week:02d}"].append(s)
-    return [(label, *pattern_rate(weeks[label], pattern)) for label in sorted(weeks)]
+
+    if pattern.mode == "local":
+        return [(label, *pattern_rate(weeks[label], pattern)) for label in sorted(weeks)]
+
+    flagged_ids = {f.session_id for f in stored_findings or [] if f.pattern is pattern}
+    return [
+        (label, sum(1 for s in weeks[label] if s.id in flagged_ids), len(weeks[label]))
+        for label in sorted(weeks)
+    ]
