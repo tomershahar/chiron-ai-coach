@@ -3,7 +3,7 @@
 {{ data.period_start.strftime("%-d %b") }} – {{ data.period_end.strftime("%-d %b %Y") }} · {{ data.sessions_analyzed }} sessions
 {% if data.habit %}
 
-**Last week you committed to {{ data.habit.pattern.title }}.** {% if data.habit.improved %}It showed up in {{ data.habit.new_num }} of {{ data.habit.new_den }} sessions this week, down from {{ data.habit.old_num }} of {{ data.habit.old_den }} the week before — it's moving.{% else %}Still showing up about as often ({{ data.habit.new_num }} of {{ data.habit.new_den }} sessions, vs {{ data.habit.old_num }} of {{ data.habit.old_den }} before){% if data.habit.slipping_example %} — here's one it slipped on: **{{ data.habit.slipping_example.session_name }}**, {{ data.habit.slipping_example.snippet }}{% endif %}.{% endif %}
+**Last week you committed to {{ data.habit.pattern.title }}.** {% if data.habit.improved %}It showed up in {{ data.habit.new_num }} of {{ data.habit.new_den }} sessions this week, down from {{ data.habit.old_num }} of {{ data.habit.old_den }} the week before — it's moving.{% else %}Still showing up about as often ({{ data.habit.new_num }} of {{ data.habit.new_den }} sessions, vs {{ data.habit.old_num }} of {{ data.habit.old_den }} before){% if data.habit.slipping_example %} — here's one it slipped on: **{{ data.habit.slipping_example.session_name }}**, {{ data.habit.slipping_example.snippet }}{% endif %}.{% endif +%}
 {% endif %}
 {% if data.top %}
 
