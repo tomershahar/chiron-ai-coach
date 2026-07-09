@@ -78,6 +78,17 @@ def test_failures_are_counted_in_notices(monkeypatch) -> None:
     assert "2 session(s)" in notices[0]
 
 
+def test_progress_hook_fires_per_session(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
+    seen: list[tuple[int, int, str]] = []
+    evaluate_sessions(
+        [session(), session()],
+        runner=fake_runner('{"findings": []}'),
+        on_progress=lambda i, total, s: seen.append((i, total, s.id)),
+    )
+    assert seen == [(1, 2, "s1"), (2, 2, "s1")]
+
+
 def test_counterfactual_formats_instead_try(monkeypatch) -> None:
     monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
     reply = json.dumps(

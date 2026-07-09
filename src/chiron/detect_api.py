@@ -106,15 +106,22 @@ def evaluate_session(session: Session, runner: Runner = subprocess.run) -> list[
     return findings
 
 
+ProgressHook = Callable[[int, int, Session], None]
+
+
 def evaluate_sessions(
-    sessions: list[Session], runner: Runner = subprocess.run
+    sessions: list[Session],
+    runner: Runner = subprocess.run,
+    on_progress: ProgressHook | None = None,
 ) -> tuple[list[Finding], list[str]]:
     """(findings, notices). Notices explain degraded behavior; empty means all good."""
     if shutil.which(CLAUDE_BIN) is None:
         return [], [f"'{CLAUDE_BIN}' CLI not found — API-assisted patterns skipped."]
     findings: list[Finding] = []
     failures = 0
-    for session in sessions:
+    for i, session in enumerate(sessions, 1):
+        if on_progress:
+            on_progress(i, len(sessions), session)
         result = evaluate_session(session, runner)
         if result is None:
             failures += 1

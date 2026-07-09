@@ -104,7 +104,19 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None, use_api: bo
     sessions = db.load_sessions(conn, since=since)
     commitment = db.latest_commitment(conn)
 
-    api_findings, notices = evaluate_sessions(sessions) if use_api else ([], [])
+    if use_api and sessions:
+        click.echo(
+            f"API-assisted analysis: {len(sessions)} sessions via claude -p "
+            f"(skip with --no-api)…",
+            err=True,
+        )
+
+    def _progress(i: int, total: int, session) -> None:
+        click.echo(f"  [{i}/{total}] {session.name[:56]}", err=True)
+
+    api_findings, notices = (
+        evaluate_sessions(sessions, on_progress=_progress) if use_api else ([], [])
+    )
 
     data = build_digest(
         sessions,
@@ -119,6 +131,7 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None, use_api: bo
         example_name = data.top.examples[0].session_name
         example_session = next((s for s in sessions if s.name == example_name), None)
         if example_session:
+            click.echo("  generating golden counterfactual…", err=True)
             data.top.counterfactual = generate_counterfactual(example_session, data.top.pattern)
     paths = write_digest(data, (output_dir or cfg.output_dir).expanduser(), cfg.formats)
 

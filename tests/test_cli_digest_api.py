@@ -49,7 +49,9 @@ def test_api_findings_and_counterfactual_reach_the_digest(tmp_path: Path, monkey
         session_id="s1",
         evidence=["constraint arrived at turn 9"],
     )
-    monkeypatch.setattr(cli, "evaluate_sessions", lambda sessions: ([finding], []))
+    monkeypatch.setattr(
+        cli, "evaluate_sessions", lambda sessions, on_progress=None: ([finding], [])
+    )
     monkeypatch.setattr(
         cli,
         "generate_counterfactual",
@@ -70,7 +72,9 @@ def test_api_findings_and_counterfactual_reach_the_digest(tmp_path: Path, monkey
 
 def test_api_notices_are_printed(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(
-        cli, "evaluate_sessions", lambda sessions: ([], ["'claude' CLI not found — skipped."])
+        cli,
+        "evaluate_sessions",
+        lambda sessions, on_progress=None: ([], ["'claude' CLI not found — skipped."]),
     )
     result = CliRunner().invoke(
         main,
