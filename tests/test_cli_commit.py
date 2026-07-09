@@ -51,6 +51,22 @@ def test_commit_stores_pattern_with_measured_rate(tmp_path: Path) -> None:
     assert (stored.rate_num, stored.rate_den) == (1, 2)
 
 
+def test_commit_api_pattern_measures_baseline_via_api(tmp_path: Path, monkeypatch) -> None:
+    from chiron import cli
+    from chiron.models import Finding
+
+    db_path = seeded_db(tmp_path)
+    finding = Finding(
+        pattern=Pattern.LATE_CONSTRAINTS, mode="api", session_id="w1", evidence=["story"]
+    )
+    monkeypatch.setattr(cli, "evaluate_sessions", lambda sessions: ([finding], []))
+    result = CliRunner().invoke(main, ["commit", "late-constraints", "--db-path", str(db_path)])
+    assert result.exit_code == 0, result.output
+    stored = db.latest_commitment(db.connect(db_path))
+    assert stored is not None
+    assert (stored.rate_num, stored.rate_den) == (1, 2)  # from API findings, not local zeros
+
+
 def test_commit_rejects_untrackable_and_unknown_slugs(tmp_path: Path) -> None:
     db_path = seeded_db(tmp_path)
     for bad in ("premature-implementation", "nonsense"):

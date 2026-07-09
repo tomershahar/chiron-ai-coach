@@ -181,7 +181,17 @@ def commit(pattern_slug: str, last: str, db_path: Path | None) -> None:
 
     conn = db.connect((db_path or cfg.db_path).expanduser())
     sessions = db.load_sessions(conn, since=since)
-    num, den = pattern_rate(sessions, pattern)
+    if pattern.mode == "api":
+        # API-detected pattern: local detectors can't see it, so the baseline
+        # must be measured the same way the habit check will measure it.
+        click.echo(f"Measuring baseline via claude -p ({len(sessions)} sessions)…", err=True)
+        findings, notices = evaluate_sessions(sessions)
+        for notice in notices:
+            click.echo(f"note: {notice}", err=True)
+        hits = {f.session_id for f in findings if f.pattern is pattern}
+        num, den = len(hits), len(sessions)
+    else:
+        num, den = pattern_rate(sessions, pattern)
     db.save_commitment(
         conn,
         Commitment(pattern=pattern, rate_num=num, rate_den=den, period_start=since, period_end=now),
