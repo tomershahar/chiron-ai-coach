@@ -11,6 +11,7 @@ from chiron.backfill import parse_history
 from chiron.config import load_config
 from chiron.detect_api import evaluate_sessions, generate_counterfactual
 from chiron.digest import build_digest, pattern_rate, weekly_rates
+from chiron.heuristics import SKELETON_VERSION
 from chiron.models import Commitment, Pattern
 from chiron.render import write_digest
 
@@ -72,6 +73,35 @@ def backfill(since: str | None, history_root: Path | None, db_path: Path | None)
     )
 
 
+def _api_findings_cached(conn, sessions, on_progress) -> tuple[list, list[str]]:
+    """API findings for these sessions: stored results for already-scored ones,
+    fresh evaluation only for the rest (evaluations are cached per skeleton version)."""
+    already = db.evaluated_ids(conn, SKELETON_VERSION)
+    pending = [s for s in sessions if s.id not in already]
+    cached_count = len(sessions) - len(pending)
+    if pending:
+        click.echo(
+            f"API analysis: {len(pending)} new sessions via claude -p"
+            + (f" ({cached_count} already scored)" if cached_count else "")
+            + " — skip with --no-api…",
+            err=True,
+        )
+        outcome = evaluate_sessions(pending, on_progress=on_progress)
+        db.save_findings(conn, outcome.findings)
+        db.mark_evaluated(conn, outcome.evaluated_ids, SKELETON_VERSION)
+        notices = outcome.notices
+    elif cached_count:
+        click.echo(f"API analysis: all {cached_count} sessions already scored (cached).", err=True)
+        notices = []
+    else:
+        notices = []
+    session_ids = {s.id for s in sessions}
+    findings = [
+        f for f in db.load_findings(conn) if f.mode == "api" and f.session_id in session_ids
+    ]
+    return findings, notices
+
+
 @main.command()
 @click.option("--last", "last", default="7d", help="Period to analyze, e.g. 7d.")
 @click.option(
@@ -104,19 +134,13 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None, use_api: bo
     sessions = db.load_sessions(conn, since=since)
     commitment = db.latest_commitment(conn)
 
-    if use_api and sessions:
-        click.echo(
-            f"API-assisted analysis: {len(sessions)} sessions via claude -p (skip with --no-api)…",
-            err=True,
-        )
-
     def _progress(i: int, total: int, session) -> None:
         click.echo(f"  [{i}/{total}] {session.name[:56]}", err=True)
 
-    api_findings, notices = (
-        evaluate_sessions(sessions, on_progress=_progress) if use_api else ([], [])
-    )
-    db.save_findings(conn, api_findings)  # trend reads API patterns from here
+    api_findings: list = []
+    notices: list[str] = []
+    if use_api:
+        api_findings, notices = _api_findings_cached(conn, sessions, _progress)
 
     data = build_digest(
         sessions,
@@ -185,9 +209,11 @@ def commit(pattern_slug: str, last: str, db_path: Path | None) -> None:
     if pattern.mode == "api":
         # API-detected pattern: local detectors can't see it, so the baseline
         # must be measured the same way the habit check will measure it.
-        click.echo(f"Measuring baseline via claude -p ({len(sessions)} sessions)…", err=True)
-        findings, notices = evaluate_sessions(sessions)
-        db.save_findings(conn, findings)
+        findings, notices = _api_findings_cached(
+            conn,
+            sessions,
+            lambda i, t, s: click.echo(f"  [{i}/{t}] {s.name[:56]}", err=True),
+        )
         for notice in notices:
             click.echo(f"note: {notice}", err=True)
         hits = {f.session_id for f in findings if f.pattern is pattern}

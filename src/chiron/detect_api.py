@@ -9,6 +9,8 @@ import json
 import shutil
 import subprocess
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
 
 from chiron.models import Counterfactual, Finding, Pattern, Session
 from chiron.skeleton import build_skeleton
@@ -16,6 +18,7 @@ from chiron.skeleton import build_skeleton
 CLAUDE_BIN = "claude"
 CLAUDE_MODEL = "haiku"  # classification on a skeleton doesn't need a bigger model
 TIMEOUT_SECONDS = 240
+EVAL_CONCURRENCY = 4  # independent subprocess calls; wall time ÷ workers
 
 _API_PATTERNS = {p.value: p for p in Pattern if p.mode == "api"}
 
@@ -120,28 +123,45 @@ def evaluate_session(session: Session, runner: Runner = subprocess.run) -> list[
 ProgressHook = Callable[[int, int, Session], None]
 
 
+@dataclass
+class EvalOutcome:
+    findings: list[Finding] = field(default_factory=list)
+    notices: list[str] = field(default_factory=list)
+    evaluated_ids: set[str] = field(default_factory=set)  # succeeded — cacheable
+
+
 def evaluate_sessions(
     sessions: list[Session],
     runner: Runner = subprocess.run,
     on_progress: ProgressHook | None = None,
-) -> tuple[list[Finding], list[str]]:
-    """(findings, notices). Notices explain degraded behavior; empty means all good."""
+) -> EvalOutcome:
+    """Evaluate sessions concurrently. Failures are reported, never cached."""
     if shutil.which(CLAUDE_BIN) is None:
-        return [], [f"'{CLAUDE_BIN}' CLI not found — API-assisted patterns skipped."]
-    findings: list[Finding] = []
+        return EvalOutcome(
+            notices=[f"'{CLAUDE_BIN}' CLI not found — API-assisted patterns skipped."]
+        )
+    outcome = EvalOutcome()
+    if not sessions:
+        return outcome
+
     failures = 0
-    for i, session in enumerate(sessions, 1):
-        if on_progress:
-            on_progress(i, len(sessions), session)
-        result = evaluate_session(session, runner)
-        if result is None:
-            failures += 1
-        else:
-            findings.extend(result)
-    notices = []
+    done = 0
+    with ThreadPoolExecutor(max_workers=min(EVAL_CONCURRENCY, len(sessions))) as pool:
+        futures = {pool.submit(evaluate_session, s, runner): s for s in sessions}
+        for future in as_completed(futures):
+            session = futures[future]
+            done += 1
+            if on_progress:
+                on_progress(done, len(sessions), session)
+            result = future.result()
+            if result is None:
+                failures += 1
+            else:
+                outcome.findings.extend(result)
+                outcome.evaluated_ids.add(session.id)
     if failures:
-        notices.append(f"{failures} session(s) could not be evaluated via API — skipped.")
-    return findings, notices
+        outcome.notices.append(f"{failures} session(s) could not be evaluated via API — skipped.")
+    return outcome
 
 
 def generate_counterfactual(

@@ -66,16 +66,24 @@ def test_timeout_returns_none() -> None:
 
 def test_missing_binary_degrades_with_notice(monkeypatch) -> None:
     monkeypatch.setattr(detect_api.shutil, "which", lambda _: None)
-    findings, notices = evaluate_sessions([session()])
-    assert findings == []
-    assert "not found" in notices[0]
+    outcome = evaluate_sessions([session()])
+    assert outcome.findings == []
+    assert outcome.evaluated_ids == set()
+    assert "not found" in outcome.notices[0]
 
 
-def test_failures_are_counted_in_notices(monkeypatch) -> None:
+def test_failures_are_counted_and_never_marked_evaluated(monkeypatch) -> None:
     monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
-    findings, notices = evaluate_sessions([session(), session()], runner=fake_runner("garbage"))
-    assert findings == []
-    assert "2 session(s)" in notices[0]
+    outcome = evaluate_sessions([session(), session()], runner=fake_runner("garbage"))
+    assert outcome.findings == []
+    assert outcome.evaluated_ids == set()  # failures must not be cached
+    assert "2 session(s)" in outcome.notices[0]
+
+
+def test_successful_sessions_are_reported_evaluated(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
+    outcome = evaluate_sessions([session()], runner=fake_runner('{"findings": []}'))
+    assert outcome.evaluated_ids == {"s1"}
 
 
 def test_progress_hook_fires_per_session(monkeypatch) -> None:
@@ -86,7 +94,9 @@ def test_progress_hook_fires_per_session(monkeypatch) -> None:
         runner=fake_runner('{"findings": []}'),
         on_progress=lambda i, total, s: seen.append((i, total, s.id)),
     )
-    assert seen == [(1, 2, "s1"), (2, 2, "s1")]
+    # concurrent completion: counts arrive once each, order not guaranteed
+    assert sorted(i for i, _, _ in seen) == [1, 2]
+    assert all(total == 2 and sid == "s1" for _, total, sid in seen)
 
 
 def test_counterfactual_returns_small_addition(monkeypatch) -> None:

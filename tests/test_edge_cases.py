@@ -9,7 +9,9 @@ from chiron.cli import main
 
 
 def test_digest_on_empty_db_is_calm(tmp_path: Path, monkeypatch) -> None:
-    monkeypatch.setattr(cli, "evaluate_sessions", lambda sessions, on_progress=None: ([], []))
+    from chiron.detect_api import EvalOutcome
+
+    monkeypatch.setattr(cli, "evaluate_sessions", lambda sessions, on_progress=None: EvalOutcome())
     db.connect(tmp_path / "c.db")
     result = CliRunner().invoke(
         main,

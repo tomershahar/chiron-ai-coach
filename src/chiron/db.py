@@ -33,6 +33,11 @@ CREATE TABLE IF NOT EXISTS findings (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_findings_pattern_session
     ON findings(pattern, session_id);
+CREATE TABLE IF NOT EXISTS evaluations (
+    session_id TEXT PRIMARY KEY,
+    skeleton_version TEXT NOT NULL,
+    evaluated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS commitments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     pattern TEXT NOT NULL,
@@ -156,6 +161,25 @@ def load_findings(conn: sqlite3.Connection) -> list[Finding]:
             "SELECT pattern, mode, session_id, evidence FROM findings ORDER BY id"
         )
     ]
+
+
+def mark_evaluated(conn: sqlite3.Connection, session_ids: set[str], version: str) -> None:
+    """Record that these sessions were API-evaluated under a given skeleton version."""
+    with conn:
+        conn.executemany(
+            "INSERT OR REPLACE INTO evaluations (session_id, skeleton_version) VALUES (?,?)",
+            [(sid, version) for sid in session_ids],
+        )
+
+
+def evaluated_ids(conn: sqlite3.Connection, version: str) -> set[str]:
+    """Sessions already evaluated under this skeleton version — safe to skip."""
+    return {
+        row[0]
+        for row in conn.execute(
+            "SELECT session_id FROM evaluations WHERE skeleton_version = ?", (version,)
+        )
+    }
 
 
 def save_commitment(conn: sqlite3.Connection, commitment: Commitment) -> None:

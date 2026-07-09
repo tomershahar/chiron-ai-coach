@@ -59,7 +59,15 @@ def test_commit_api_pattern_measures_baseline_via_api(tmp_path: Path, monkeypatc
     finding = Finding(
         pattern=Pattern.LATE_CONSTRAINTS, mode="api", session_id="w1", evidence=["story"]
     )
-    monkeypatch.setattr(cli, "evaluate_sessions", lambda sessions: ([finding], []))
+    from chiron.detect_api import EvalOutcome
+
+    monkeypatch.setattr(
+        cli,
+        "evaluate_sessions",
+        lambda sessions, on_progress=None: EvalOutcome(
+            findings=[finding], evaluated_ids={s.id for s in sessions}
+        ),
+    )
     result = CliRunner().invoke(main, ["commit", "late-constraints", "--db-path", str(db_path)])
     assert result.exit_code == 0, result.output
     stored = db.latest_commitment(db.connect(db_path))
