@@ -30,6 +30,11 @@ CORRECTION_RE = re.compile(
 # correction keywords are content, not corrections.
 CORRECTION_MAX_TURN_CHARS = 400
 
+# Programmatic sessions (claude -p / SDK runs — including Chiron's own evaluator
+# calls, which would otherwise feed back into the next digest). Never coaching
+# material; whole file skipped at parse time.
+HEADLESS_ENTRYPOINT_PREFIXES = ("sdk",)
+
 # System-injected user-role turns (not the human typing) — dropped at parse time.
 SYSTEM_INJECTED_PREFIXES = (
     "<local-command-caveat>",

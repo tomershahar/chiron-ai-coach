@@ -69,6 +69,19 @@ def test_system_injected_user_turns_are_dropped(tmp_path: Path) -> None:
     assert session.name.endswith("real human prompt")
 
 
+def test_headless_sdk_sessions_are_excluded(tmp_path: Path) -> None:
+    # claude -p / SDK sessions — including Chiron's own evaluator calls — must
+    # never become coaching material (self-pollution feedback loop).
+    f = tmp_path / "headless.jsonl"
+    f.write_text(
+        '{"type":"user","sessionId":"h1","entrypoint":"sdk-cli",'
+        '"timestamp":"2026-07-08T10:00:00Z",'
+        '"message":{"role":"user","content":"You are auditing ONE coding-assistant session"}}\n'
+    )
+    session, _ = parse_session_file(f)
+    assert session is None
+
+
 def test_sidechain_files_are_excluded() -> None:
     # Subagent transcripts share the parent sessionId; their "user" turns are an
     # agent, not the human — never coaching material.

@@ -10,7 +10,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from chiron.heuristics import SYSTEM_INJECTED_PREFIXES, TOOL_SUMMARY_MAX_CHARS
+from chiron.heuristics import (
+    HEADLESS_ENTRYPOINT_PREFIXES,
+    SYSTEM_INJECTED_PREFIXES,
+    TOOL_SUMMARY_MAX_CHARS,
+)
 from chiron.models import Session, ToolCall, Turn
 
 
@@ -65,6 +69,11 @@ def parse_session_file(path: Path) -> tuple[Session | None, int]:
         if record.get("isSidechain") is True:
             # Subagent transcript: shares the parent sessionId, and its "user"
             # turns are an agent, not the human. Never coaching material.
+            return None, skipped
+        entrypoint = record.get("entrypoint", "")
+        if isinstance(entrypoint, str) and entrypoint.startswith(HEADLESS_ENTRYPOINT_PREFIXES):
+            # Programmatic session (claude -p / SDK) — includes Chiron's own
+            # evaluator calls; ingesting them would make Chiron audit itself.
             return None, skipped
 
         session_id = record.get("sessionId", session_id)
