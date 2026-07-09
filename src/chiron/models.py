@@ -35,6 +35,14 @@ class Pattern(Enum):
     def why(self) -> str:
         return _WHY[self]
 
+    @property
+    def what_happened(self) -> str:
+        return _WHAT_HAPPENED[self]
+
+    @property
+    def fix(self) -> str:
+        return _FIX[self]
+
     @classmethod
     def trackable(cls) -> tuple["Pattern", ...]:
         """The four patterns a habit commitment may target (PRD §7.3.1 pick list)."""
@@ -47,6 +55,50 @@ _WHY = {
     Pattern.MISSING_SUCCESS_CRITERIA: "Without a stated 'good', Claude optimizes for a guess.",
     Pattern.LATE_CONSTRAINTS: "Constraints arriving after the first attempt force rework of finished output.",
     Pattern.PREMATURE_IMPLEMENTATION: "Output produced before the plan settles usually gets thrown away.",
+}
+
+_WHAT_HAPPENED = {
+    Pattern.WEAK_VALIDATION: (
+        "These sessions changed files but ended without any check that the change actually "
+        "works — no test run, no read-back of the result. You accepted output on trust."
+    ),
+    Pattern.CORRECTION_LOOP: (
+        "You corrected Claude repeatedly in the same session — the first ask didn't carry "
+        "enough information to get it right, so the session turned into patch-the-patch."
+    ),
+    Pattern.MISSING_SUCCESS_CRITERIA: (
+        "Work was requested without saying what 'done' or 'good' looks like, so Claude "
+        "optimized for its own guess of what you wanted."
+    ),
+    Pattern.LATE_CONSTRAINTS: (
+        "A constraint that shaped the work surfaced only after Claude had already produced "
+        "a first version — the work then had to be redone to fit it."
+    ),
+    Pattern.PREMATURE_IMPLEMENTATION: (
+        "Claude started building before the problem or plan was settled — output produced "
+        "that early often gets thrown away."
+    ),
+}
+
+_FIX = {
+    Pattern.WEAK_VALIDATION: (
+        "Make proof part of the ask itself: end requests with 'run the tests and show me "
+        "the output' or 'show me the result before I accept'."
+    ),
+    Pattern.CORRECTION_LOOP: (
+        "The second time you correct, stop patching — restate the whole task in one "
+        "message with everything you now know you want."
+    ),
+    Pattern.MISSING_SUCCESS_CRITERIA: (
+        "End the opening message with one sentence: 'Done means: …'."
+    ),
+    Pattern.LATE_CONSTRAINTS: (
+        "Before the first prompt, spend 30 seconds listing constraints you already know "
+        "(compatibility, versioning, your own limits) and put them in the opening message."
+    ),
+    Pattern.PREMATURE_IMPLEMENTATION: (
+        "Ask for a plan first and say explicitly: 'don't write code yet'."
+    ),
 }
 
 

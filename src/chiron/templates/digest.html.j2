@@ -49,7 +49,9 @@ This week: {{ data.habit.new_num }}/{{ data.habit.new_den }} sessions
 {% if data.top.experimental %}
 <p class="warn">⚠️ Experimental pattern — lower confidence than the others; don't over-trust it yet.</p>
 {% endif %}
-<h3>Examples</h3>
+<h3>What happened</h3>
+<p>{{ data.top.pattern.what_happened }}</p>
+<h3>Where it happened</h3>
 <ol>
 {% for e in data.top.examples %}
   <li><strong>{{ e.session_name }}</strong> — “{{ e.snippet }}”</li>
@@ -61,6 +63,7 @@ This week: {{ data.habit.new_num }}/{{ data.habit.new_den }} sessions
 {% endif %}
 <h3>Why it matters</h3>
 <p>{{ data.top.pattern.why }}</p>
+<p><strong>Next time:</strong> {{ data.top.pattern.fix }}</p>
 {% else %}
 <p>No friction patterns flagged this period. Either a clean week or the detectors need tuning — trust your memory over the tool for now.</p>
 {% endif %}

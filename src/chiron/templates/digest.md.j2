@@ -26,7 +26,11 @@ Appeared in {{ data.top.session_count }} of {{ data.top.total_sessions }} sessio
 > ⚠️ Experimental pattern — lower confidence than the others; don't over-trust it yet.
 {% endif %}
 
-### Examples
+### What happened
+
+{{ data.top.pattern.what_happened }}
+
+### Where it happened
 
 {% for e in data.top.examples %}
 {{ loop.index }}. **{{ e.session_name }}** — "{{ e.snippet }}"
@@ -41,6 +45,8 @@ Appeared in {{ data.top.session_count }} of {{ data.top.total_sessions }} sessio
 ### Why it matters
 
 {{ data.top.pattern.why }}
+
+**Next time:** {{ data.top.pattern.fix }}
 {% else %}
 
 No friction patterns flagged this period. Either a clean week or the detectors need tuning — trust your memory over the tool for now.
