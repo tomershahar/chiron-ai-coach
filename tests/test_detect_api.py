@@ -89,15 +89,21 @@ def test_progress_hook_fires_per_session(monkeypatch) -> None:
     assert seen == [(1, 2, "s1"), (2, 2, "s1")]
 
 
-def test_counterfactual_formats_instead_try(monkeypatch) -> None:
+def test_counterfactual_returns_small_addition(monkeypatch) -> None:
     monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
-    reply = json.dumps(
-        {"instead_of": "clean this up", "try": "Refactor for readability only; keep the API."}
-    )
+    reply = json.dumps({"instead_of": "clean this up", "add": "Keep the public API unchanged."})
     out = generate_counterfactual(session(), Pattern.LATE_CONSTRAINTS, runner=fake_runner(reply))
     assert out is not None
-    assert out.startswith('Instead of: "clean this up"')
-    assert 'Try: "Refactor for readability only; keep the API."' in out
+    assert out.instead_of == "clean this up"
+    assert out.addition == "Keep the public API unchanged."
+
+
+def test_counterfactual_addition_is_capped(monkeypatch) -> None:
+    monkeypatch.setattr(detect_api.shutil, "which", lambda _: "/usr/bin/claude")
+    reply = json.dumps({"instead_of": "x", "add": "y" * 999})
+    out = generate_counterfactual(session(), Pattern.LATE_CONSTRAINTS, runner=fake_runner(reply))
+    assert out is not None
+    assert len(out.addition) <= 200  # one memorable sentence, never a mega-prompt
 
 
 def test_counterfactual_failure_is_none(monkeypatch) -> None:

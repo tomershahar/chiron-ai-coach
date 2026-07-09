@@ -5,7 +5,7 @@ from click.testing import CliRunner
 
 from chiron import cli, db
 from chiron.cli import main
-from chiron.models import Finding, Pattern, Session, Turn
+from chiron.models import Counterfactual, Finding, Pattern, Session, Turn
 
 
 def seeded_db(tmp_path: Path) -> Path:
@@ -55,7 +55,9 @@ def test_api_findings_and_counterfactual_reach_the_digest(tmp_path: Path, monkey
     monkeypatch.setattr(
         cli,
         "generate_counterfactual",
-        lambda session, pattern: 'Instead of: "clean this up"\n\nTry: "Refactor, keep the API."',
+        lambda session, pattern: Counterfactual(
+            instead_of="clean this up", addition="Keep the public API unchanged."
+        ),
     )
     out_dir = tmp_path / "out"
     result = CliRunner().invoke(
@@ -64,10 +66,11 @@ def test_api_findings_and_counterfactual_reach_the_digest(tmp_path: Path, monkey
     assert result.exit_code == 0, result.output
     assert "Late constraints" in result.output
     md = next(out_dir.glob("digest-*.md")).read_text()
-    assert "API-assisted" in md
     assert "constraint arrived at turn 9" in md
-    assert "Golden counterfactual" in md
-    assert 'Try: "Refactor, keep the API."' in md
+    assert "API-assisted" not in md  # implementation detail never reaches digest copy
+    assert "Try adding one sentence up front" in md
+    assert '"Keep the public API unchanged."' in md
+    assert "`chiron commit late-constraints` — the one above" in md
 
 
 def test_api_notices_are_printed(tmp_path: Path, monkeypatch) -> None:

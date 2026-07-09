@@ -32,16 +32,18 @@ class Pattern(Enum):
         return self.value.replace("-", " ").capitalize()
 
     @property
-    def why(self) -> str:
-        return _WHY[self]
+    def headline(self) -> str:
+        """Plain sentence a person would say out loud — opens the top-pattern section."""
+        return _HEADLINE[self]
+
+    def cost_sentence(self, n: int, total: int) -> str:
+        """Situation in one sentence: how often, and what it cost."""
+        return _COST_SENTENCE[self].format(n=n, total=total)
 
     @property
-    def what_happened(self) -> str:
-        return _WHAT_HAPPENED[self]
-
-    @property
-    def fix(self) -> str:
-        return _FIX[self]
+    def habit_summary(self) -> str:
+        """'Same pattern each time: …' — the underlying habit in plain words."""
+        return _HABIT_SUMMARY[self]
 
     @classmethod
     def trackable(cls) -> tuple["Pattern", ...]:
@@ -49,55 +51,51 @@ class Pattern(Enum):
         return tuple(p for p in cls if p is not cls.PREMATURE_IMPLEMENTATION)
 
 
-_WHY = {
-    Pattern.WEAK_VALIDATION: "Unvalidated changes surface as bugs later, when they cost more to trace.",
-    Pattern.CORRECTION_LOOP: "Likely cost: extra correction turns and rework.",
-    Pattern.MISSING_SUCCESS_CRITERIA: "Without a stated 'good', Claude optimizes for a guess.",
-    Pattern.LATE_CONSTRAINTS: "Constraints arriving after the first attempt force rework of finished output.",
-    Pattern.PREMATURE_IMPLEMENTATION: "Output produced before the plan settles usually gets thrown away.",
+_HEADLINE = {
+    Pattern.WEAK_VALIDATION: "You accept changes without seeing them work.",
+    Pattern.CORRECTION_LOOP: "Your first ask isn't carrying enough to get it right.",
+    Pattern.MISSING_SUCCESS_CRITERIA: "You ask for work without saying what good looks like.",
+    Pattern.LATE_CONSTRAINTS: "You keep discovering constraints after the fact.",
+    Pattern.PREMATURE_IMPLEMENTATION: "Claude starts building before the plan is settled.",
 }
 
-_WHAT_HAPPENED = {
+_COST_SENTENCE = {
     Pattern.WEAK_VALIDATION: (
-        "These sessions changed files but ended without any check that the change actually "
-        "works — no test run, no read-back of the result. You accepted output on trust."
+        "{n} of {total} sessions this stretch changed files and ended without a test run "
+        "or a look at the result — whatever broke will surface later, when it's harder to trace."
     ),
     Pattern.CORRECTION_LOOP: (
-        "You corrected Claude repeatedly in the same session — the first ask didn't carry "
-        "enough information to get it right, so the session turned into patch-the-patch."
+        "{n} of {total} sessions this stretch turned into patch-the-patch — the same piece "
+        "of work corrected more than once, each round costing another turn."
     ),
     Pattern.MISSING_SUCCESS_CRITERIA: (
-        "Work was requested without saying what 'done' or 'good' looks like, so Claude "
-        "optimized for its own guess of what you wanted."
+        "{n} of {total} sessions this stretch asked for work with no stated 'done', "
+        "so Claude optimized for its own guess of what you wanted."
     ),
     Pattern.LATE_CONSTRAINTS: (
-        "A constraint that shaped the work surfaced only after Claude had already produced "
-        "a first version — the work then had to be redone to fit it."
+        "{n} of {total} sessions this stretch had a real constraint show up only after "
+        "you'd already gotten a first answer, and each time, something had to be redone."
     ),
     Pattern.PREMATURE_IMPLEMENTATION: (
-        "Claude started building before the problem or plan was settled — output produced "
-        "that early often gets thrown away."
+        "{n} of {total} sessions this stretch had building start before the plan was "
+        "agreed — take this one with some salt, it's the hardest to judge from the outside."
     ),
 }
 
-_FIX = {
-    Pattern.WEAK_VALIDATION: (
-        "Make proof part of the ask itself: end requests with 'run the tests and show me "
-        "the output' or 'show me the result before I accept'."
-    ),
+_HABIT_SUMMARY = {
+    Pattern.WEAK_VALIDATION: ("the session ended at 'looks done' instead of 'shown working'."),
     Pattern.CORRECTION_LOOP: (
-        "The second time you correct, stop patching — restate the whole task in one "
-        "message with everything you now know you want."
+        "the information Claude needed existed up front — it just arrived one correction at a time."
     ),
     Pattern.MISSING_SUCCESS_CRITERIA: (
-        "End the opening message with one sentence: 'Done means: …'."
+        "Claude had to guess what 'good' meant, and guessed differently than you."
     ),
     Pattern.LATE_CONSTRAINTS: (
-        "Before the first prompt, spend 30 seconds listing constraints you already know "
-        "(compatibility, versioning, your own limits) and put them in the opening message."
+        "the constraint was always something you already knew — you just said it after "
+        "the work instead of before it."
     ),
     Pattern.PREMATURE_IMPLEMENTATION: (
-        "Ask for a plan first and say explicitly: 'don't write code yet'."
+        "building started before you and Claude agreed on what to build."
     ),
 }
 
@@ -131,6 +129,14 @@ class Session:
         first = next((t.text for t in self.turns if t.role == "user"), "")
         first_line = first.strip().splitlines()[0] if first.strip() else ""
         return f"{self.project}: {first_line[:SESSION_NAME_PROMPT_CHARS]}"
+
+
+@dataclass
+class Counterfactual:
+    """One short original ask + the one sentence that would have prevented the pattern."""
+
+    instead_of: str
+    addition: str
 
 
 @dataclass

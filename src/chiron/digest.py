@@ -10,7 +10,14 @@ from datetime import datetime
 
 from chiron import heuristics
 from chiron.detect_local import detect_all_local
-from chiron.models import Commitment, DetectionMode, Finding, Pattern, Session
+from chiron.models import (
+    Commitment,
+    Counterfactual,
+    DetectionMode,
+    Finding,
+    Pattern,
+    Session,
+)
 
 
 @dataclass
@@ -25,9 +32,9 @@ class TopPattern:
     session_count: int
     total_sessions: int
     examples: list[Example]
-    mode: DetectionMode
+    mode: DetectionMode  # kept in data (PRD §11) but never rendered in digest copy
     experimental: bool
-    counterfactual: str | None = None  # golden rewrite, generated in API mode
+    counterfactual: Counterfactual | None = None
 
 
 @dataclass
@@ -54,7 +61,9 @@ class DigestData:
     sessions_analyzed: int
     habit: HabitCheck | None = None
     top: TopPattern | None = None
+    # recommended first — the picker names the front-runner instead of listing blind
     commitment_options: tuple[Pattern, ...] = field(default_factory=Pattern.trackable)
+    recommended: Pattern | None = None
 
 
 def build_digest(
@@ -127,6 +136,14 @@ def build_digest(
             mode=pattern.mode,
             experimental=pattern.experimental,
         )
+        # Front-runner for the habit picker: most frequent *trackable* pattern.
+        trackable_ranked = [p for p, _ in ranked if p in Pattern.trackable()]
+        if trackable_ranked:
+            data.recommended = trackable_ranked[0]
+            data.commitment_options = (
+                data.recommended,
+                *(p for p in Pattern.trackable() if p is not data.recommended),
+            )
     return data
 
 

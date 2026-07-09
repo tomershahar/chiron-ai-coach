@@ -82,13 +82,19 @@ def test_good_example_prefers_sessions_with_real_work() -> None:
     assert data.habit.good_example.session_name.endswith("fix and test it")
 
 
-def test_habit_section_renders_first_in_markdown() -> None:
+def test_habit_sentence_renders_before_top_pattern() -> None:
     sessions = [weak_session("w1"), clean_session("c1")]
     data = build_digest(sessions, P_START, P_END, commitment=COMMITMENT)
     out = render_markdown(data)
-    habit_pos = out.index("## Last week's habit: Weak validation")
-    assert "Committed rate: 3/10 sessions → This week: 1/2 sessions" in out
-    assert "Still slipping:" in out
-    assert "Good example:" in out
-    top_pos = out.index("## This week's top pattern")
+    habit_pos = out.index("**Last week you committed to Weak validation.**")
+    assert "Still showing up about as often (1 of 2 sessions, vs 3 of 10 before)" in out
+    assert "here's one it slipped on" in out
+    top_pos = out.index("## What that actually cost you")
     assert habit_pos < top_pos
+
+
+def test_improved_habit_reads_as_progress() -> None:
+    sessions = [clean_session("c1"), clean_session("c2")]
+    data = build_digest(sessions, P_START, P_END, commitment=COMMITMENT)
+    out = render_markdown(data)
+    assert "down from 3 of 10 the week before — it's moving." in out

@@ -71,6 +71,27 @@ tests/
   test_*.py         # one per module
 ```
 
+## Digest Format (decided 2026-07-09, supersedes the PRD §7.3.1 rendering)
+
+The digest follows Situation-Behavior-Impact, written as coaching, not a report. Rules
+that must not drift back (owner-set):
+
+1. **Headline is a plain sentence a person would say out loud** ("You keep discovering
+   constraints after the fact."), never metric-first. Period/session-count is a small
+   subtitle line under the title.
+2. **Every example is retold as a 1–2 sentence story** addressed to "you" — never a
+   quoted transcript line with a turn number. Applies to both the API evaluator prompt
+   and the local detectors' evidence strings.
+3. **The counterfactual is one short original ask + ONE added sentence** (`Counterfactual`
+   dataclass, hard length caps). If the real fix needs more than one sentence, the
+   pattern needs splitting — never lengthen the example.
+4. **The habit picker names the current front-runner and why** (most frequent trackable
+   pattern this period); the recommended option renders first with "— the one above".
+5. **No implementation detail in user-facing copy** — no local/API mode tags, model
+   names, or pipeline terms. NOTE: this deliberately supersedes PRD §11's "visible which
+   mode produced which finding" for digest copy; `Finding.mode` stays in the data model
+   and mode notes stay in CLI stderr output. PRD §11 should be amended at next revision.
+
 ## Detection Heuristics (decided)
 
 Process rule for everything in this section: every threshold, keyword list, and tool-name list is a **named, editable constant in `heuristics.py`** — never logic buried inside a detector. These get tuned against real JSONL during days 1–3; tuning means editing a constant and re-running, not re-litigating design.

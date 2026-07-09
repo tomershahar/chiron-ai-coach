@@ -25,8 +25,10 @@ def test_correction_loop_flags_two_correcting_turns() -> None:
     assert finding is not None
     assert finding.pattern is Pattern.CORRECTION_LOOP
     assert finding.mode == "local"
-    assert len(finding.evidence) == 2
-    assert "not what I meant" in finding.evidence[0]
+    # evidence is one story sentence, not a list of log lines
+    [story] = finding.evidence
+    assert story.startswith("the ask needed 2 corrections")
+    assert "not what I meant" in story
 
 
 def test_correction_loop_counts_turns_not_keyword_matches() -> None:

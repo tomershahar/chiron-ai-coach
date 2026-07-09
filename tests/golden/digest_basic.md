@@ -1,32 +1,21 @@
 # Chiron Weekly Digest
 
-Period: 1 Jul – 8 Jul 2026
-Sessions analyzed: 4
+1 Jul – 8 Jul 2026 · 4 sessions
 
-## This week's top pattern: Weak validation
+**You accept changes without seeing them work.** 2 of 4 sessions this stretch changed files and ended without a test run or a look at the result — whatever broke will surface later, when it's harder to trace.
 
-Appeared in 2 of 4 sessions. _Detected locally — nothing left this machine._
+## What that actually cost you
 
-### What happened
+- **demo: tweak b config:** session modified files but ended with no test run or confirming read
+- **demo: tweak c config:** session modified files but ended with no test run or confirming read
 
-These sessions changed files but ended without any check that the change actually works — no test run, no read-back of the result. You accepted output on trust.
+Same pattern each time: the session ended at 'looks done' instead of 'shown working'.
 
-### Where it happened
+## Pick one thing to track next week
 
-1. **demo: tweak b config** — "session modified files but ended with no test run or confirming read"
-2. **demo: tweak c config** — "session modified files but ended with no test run or confirming read"
+Nothing stood out this week — pick whichever you want a baseline on.
 
-### Why it matters
-
-Unvalidated changes surface as bugs later, when they cost more to trace.
-
-**Next time:** Make proof part of the ask itself: end requests with 'run the tests and show me the output' or 'show me the result before I accept'.
-
-## Habit commitment
-
-Pick **one** to track next week, then run the command:
-
-- [ ] Weak validation — `chiron commit weak-validation`
-- [ ] Correction loop — `chiron commit correction-loop`
-- [ ] Missing success criteria — `chiron commit missing-success-criteria`
-- [ ] Late constraints — `chiron commit late-constraints`
+- [ ] `chiron commit weak-validation`
+- [ ] `chiron commit correction-loop`
+- [ ] `chiron commit missing-success-criteria`
+- [ ] `chiron commit late-constraints`

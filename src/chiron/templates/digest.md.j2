@@ -1,61 +1,44 @@
 # Chiron Weekly Digest
 
-Period: {{ data.period_start.strftime("%-d %b") }} – {{ data.period_end.strftime("%-d %b %Y") }}
-Sessions analyzed: {{ data.sessions_analyzed }}
+{{ data.period_start.strftime("%-d %b") }} – {{ data.period_end.strftime("%-d %b %Y") }} · {{ data.sessions_analyzed }} sessions
 {% if data.habit %}
 
-## Last week's habit: {{ data.habit.pattern.title }}
-
-Committed rate: {{ data.habit.old_num }}/{{ data.habit.old_den }} sessions → This week: {{ data.habit.new_num }}/{{ data.habit.new_den }} sessions {{ "✅ improved" if data.habit.improved else "— not yet moving" }}
-{% if data.habit.good_example %}
-
-Good example: **{{ data.habit.good_example.session_name }}** — {{ data.habit.good_example.snippet }}
-{% endif %}
-{% if data.habit.slipping_example %}
-
-Still slipping: **{{ data.habit.slipping_example.session_name }}** — "{{ data.habit.slipping_example.snippet }}"
-{% endif %}
+**Last week you committed to {{ data.habit.pattern.title }}.** {% if data.habit.improved %}It showed up in {{ data.habit.new_num }} of {{ data.habit.new_den }} sessions this week, down from {{ data.habit.old_num }} of {{ data.habit.old_den }} the week before — it's moving.{% else %}Still showing up about as often ({{ data.habit.new_num }} of {{ data.habit.new_den }} sessions, vs {{ data.habit.old_num }} of {{ data.habit.old_den }} before){% if data.habit.slipping_example %} — here's one it slipped on: **{{ data.habit.slipping_example.session_name }}**, {{ data.habit.slipping_example.snippet }}{% endif %}.{% endif %}
 {% endif %}
 {% if data.top %}
 
-## This week's top pattern: {{ data.top.pattern.title }}
+**{{ data.top.pattern.headline }}** {{ data.top.pattern.cost_sentence(data.top.session_count, data.top.total_sessions) }}
 
-Appeared in {{ data.top.session_count }} of {{ data.top.total_sessions }} sessions. _{{ "Detected locally — nothing left this machine." if data.top.mode == "local" else "Detected via API-assisted analysis." }}_
-{% if data.top.experimental %}
-
-> ⚠️ Experimental pattern — lower confidence than the others; don't over-trust it yet.
-{% endif %}
-
-### What happened
-
-{{ data.top.pattern.what_happened }}
-
-### Where it happened
+## What that actually cost you
 
 {% for e in data.top.examples %}
-{{ loop.index }}. **{{ e.session_name }}** — "{{ e.snippet }}"
+- **{{ e.session_name }}:** {{ e.snippet }}
 {% endfor %}
+
+Same pattern each time: {{ data.top.pattern.habit_summary }}
 {% if data.top.counterfactual %}
 
-### Golden counterfactual
+## Try this
 
-{{ data.top.counterfactual }}
+Instead of:
+"{{ data.top.counterfactual.instead_of }}"
+
+Try adding one sentence up front:
+"{{ data.top.counterfactual.addition }}"
 {% endif %}
-
-### Why it matters
-
-{{ data.top.pattern.why }}
-
-**Next time:** {{ data.top.pattern.fix }}
 {% else %}
 
-No friction patterns flagged this period. Either a clean week or the detectors need tuning — trust your memory over the tool for now.
+Nothing stood out this stretch. Either a clean run or the detectors need tuning — trust your memory over the tool for now.
 {% endif %}
 
-## Habit commitment
+## Pick one thing to track next week
 
-Pick **one** to track next week, then run the command:
+{% if data.recommended %}
+{{ data.recommended.title }} is showing up the most right now — worth starting there if you're picking blind.
+{% else %}
+Nothing stood out this week — pick whichever you want a baseline on.
+{% endif %}
 
 {% for p in data.commitment_options %}
-- [ ] {{ p.title }} — `chiron commit {{ p.value }}`
+- [ ] `chiron commit {{ p.value }}`{{ " — the one above" if data.recommended and p is sameas data.recommended else "" }}
 {% endfor %}

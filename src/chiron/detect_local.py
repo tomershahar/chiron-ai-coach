@@ -38,11 +38,14 @@ def detect_correction_loop(session: Session) -> Finding | None:
             hits.append(_snippet_around(t.text.strip(), m.start(), m.end()))
     if len(hits) < heuristics.CORRECTION_THRESHOLD:
         return None
+    # Evidence is one story sentence (digest rule: retell, never dump log lines).
+    quotes = ", then ".join(f"“{h[:60]}”" for h in hits[:2])
+    story = f"the ask needed {len(hits)} corrections before it landed — {quotes}"
     return Finding(
         pattern=Pattern.CORRECTION_LOOP,
         mode="local",
         session_id=session.id,
-        evidence=hits[: heuristics.MAX_EXAMPLES],
+        evidence=[story],
     )
 
 
@@ -80,7 +83,10 @@ def detect_weak_validation(session: Session) -> Finding | None:
         pattern=Pattern.WEAK_VALIDATION,
         mode="local",
         session_id=session.id,
-        evidence=["session modified files but ended with no test run or confirming read"],
+        evidence=[
+            "files were changed and the session ended right after — "
+            "no test run, no read-back of the result"
+        ],
     )
 
 

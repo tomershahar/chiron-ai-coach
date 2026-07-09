@@ -106,8 +106,7 @@ def digest(last: str, db_path: Path | None, output_dir: Path | None, use_api: bo
 
     if use_api and sessions:
         click.echo(
-            f"API-assisted analysis: {len(sessions)} sessions via claude -p "
-            f"(skip with --no-api)…",
+            f"API-assisted analysis: {len(sessions)} sessions via claude -p (skip with --no-api)…",
             err=True,
         )
 

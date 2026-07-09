@@ -14,7 +14,7 @@ def test_html_is_self_contained() -> None:
 def test_html_carries_the_same_digest_content() -> None:
     html = render_html(basic_data())
     assert "Chiron Weekly Digest" in html
-    assert "Weak validation" in html
+    assert "You accept changes without seeing them work." in html
     assert "2 of 4 sessions" in html
     assert "chiron commit weak-validation" in html
 

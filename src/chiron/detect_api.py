@@ -10,7 +10,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 
-from chiron.models import Finding, Pattern, Session
+from chiron.models import Counterfactual, Finding, Pattern, Session
 from chiron.skeleton import build_skeleton
 
 CLAUDE_BIN = "claude"
@@ -28,17 +28,26 @@ Evaluate ONLY these three patterns:
 - late-constraints: a constraint that clearly mattered was introduced only after a first attempt already existed.
 - premature-implementation: the assistant started producing output before the problem or plan was settled.
 
-Be conservative — flag only clear cases. Respond with ONLY a JSON object, no prose:
-{"findings": [{"pattern": "<slug>", "evidence": "<short quote or one-line justification>"}]}
+Be conservative — flag only clear cases.
+
+The "evidence" field must be a tiny story told TO the user in second person ("you"), 1–2
+plain sentences: what was already built, what arrived later, what had to be redone.
+Never mention turn numbers, never write "User reveals/asks", never quote log lines.
+Good: "you'd already written the repo structure and README before mentioning the PDF
+might not be shareable — that one late sentence meant a rewritten README."
+
+Respond with ONLY a JSON object, no prose:
+{"findings": [{"pattern": "<slug>", "evidence": "<the 1-2 sentence story>"}]}
 
 Session skeleton:
 """
 
 _COUNTERFACTUAL_PROMPT = """Below is a stripped skeleton of a real coding-assistant session where the
-pattern "{pattern}" occurred. Write a golden counterfactual: take the user's actual opening request and
-rewrite it the way it should have been asked, using the session's own context (constraints that surfaced
-later, missing success criteria, etc.). Respond with ONLY a JSON object:
-{{"instead_of": "<the original ask, shortened>", "try": "<the rewritten prompt>"}}
+pattern "{pattern}" occurred. Find the user's actual opening ask, and write the SMALLEST possible fix:
+ONE added sentence that, said up front, would have prevented the pattern. Not a rewritten plan — one
+sentence a person could remember to add next time. Respond with ONLY a JSON object:
+{{"instead_of": "<the user's actual opening ask, verbatim, trimmed to <=120 chars>",
+  "add": "<the ONE sentence to add up front, <=160 chars>"}}
 
 Session skeleton:
 """
@@ -135,17 +144,17 @@ def evaluate_sessions(
 
 def generate_counterfactual(
     session: Session, pattern: Pattern, runner: Runner = subprocess.run
-) -> str | None:
+) -> Counterfactual | None:
     if shutil.which(CLAUDE_BIN) is None:
         return None
     prompt = _COUNTERFACTUAL_PROMPT.format(pattern=pattern.value) + json.dumps(
         build_skeleton(session)
     )
     reply = _parse_json_reply(_call_claude(prompt, runner))
-    if not reply or "try" not in reply:
+    if not reply or "add" not in reply:
         return None
-    instead = str(reply.get("instead_of", "")).strip()
-    try_text = str(reply["try"]).strip()
-    if not try_text:
+    instead = str(reply.get("instead_of", "")).strip()[:160]
+    addition = str(reply["add"]).strip()[:200]
+    if not addition or not instead:
         return None
-    return f'Instead of: "{instead}"\n\nTry: "{try_text}"'
+    return Counterfactual(instead_of=instead, addition=addition)
