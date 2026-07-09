@@ -94,3 +94,9 @@ Rule: one task = one loop (tests → build → verify → code review → fix �
   - Verify: pytest + scripted end-to-end run on real history.
 
 ### ✅ Checkpoint C: owner UAT — run the weekly loop for real (PRD §12 thresholds start counting here).
+
+## Backlog (post-v0.1, evidence-driven)
+
+- **`chiron trend` shows zeros for API patterns** — weekly_rates uses local detectors only. Real fix: persist findings at digest time (db.save_findings exists, unused) and have trend/habit-check read stored findings instead of re-detecting. Do when the first multi-week trend actually matters.
+- **Late-constraints detector can't distinguish** "knew it, said it late" from "learned it by seeing v1" (design iteration). Collect real examples before changing the evaluator prompt.
+- **3 oversized sessions (200+ turns) fail API evaluation** — consider capping skeleton turns (strip-aggressiveness open question, now with data).
